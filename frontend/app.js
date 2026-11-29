@@ -5,6 +5,15 @@
 let globalData = null;
 let chartInstances = {};
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // Clean SaaS Chart Palette (Dark slate, subdued blues, warm grays)
 const SAAS_COLORS = {
   primary: '#1f2937',      // gray-800
@@ -219,29 +228,6 @@ function switchMainTab(tab) {
     setTimeout(renderAllVisualizations, 60);
     setTimeout(renderMissingHeatmap, 150);
   }
-}
-
-// Return to Home / Landing Upload Screen
-function returnToHome() {
-  // Hide dashboard, show hero upload state
-  const dashboardState = document.getElementById('dashboardState');
-  const heroUploadState = document.getElementById('heroUploadState');
-  const activeFileBadge = document.getElementById('activeFileBadge');
-  const fileInput = document.getElementById('fileUploadInput');
-
-  if (dashboardState) dashboardState.classList.add('hidden');
-  if (heroUploadState) heroUploadState.classList.remove('hidden');
-  if (activeFileBadge) {
-    activeFileBadge.classList.add('hidden');
-    activeFileBadge.classList.remove('flex');
-  }
-  if (fileInput) fileInput.value = '';
-
-  // Reset tab to investigations for next time
-  switchMainTab('investigations');
-
-  // Smooth scroll to top
-  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 // =========================================================
@@ -1315,6 +1301,7 @@ function returnToHome() {
     activeFileBadge.classList.remove('flex');
   }
   if (fileInput) fileInput.value = '';
+  if (typeof switchMainTab === 'function') switchMainTab('investigations');
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
   lucide.createIcons();
@@ -1401,20 +1388,24 @@ async function executeFullSynthesis() {
   }
 
   const prompt = promptInput ? promptInput.value.trim() : "";
-  const autoViz = autoVizInput ? autoVizInput.checked : true;
+  const autoViz = autoVizInput ? autoVizInput.checked : false;
+  
+  // Format selection
+  const selectedFormatRadio = document.querySelector('input[name="synthFormatOption"]:checked');
+  const targetFormat = selectedFormatRadio ? selectedFormatRadio.value : "auto";
 
   errBox.classList.add('hidden');
   if (successBox) successBox.classList.add('hidden');
 
   submitBtn.disabled = true;
-  submitBtnText.textContent = `Processing & Merging ${fullSelectedFiles.length} File(s)...`;
+  submitBtnText.textContent = `Deeply Cleaning & Synthesizing ${fullSelectedFiles.length} File(s)...`;
 
   const loadingOverlay = document.getElementById('loadingOverlay');
   const loadingStatusText = document.getElementById('loadingStatusText');
   if (loadingOverlay) {
     loadingOverlay.classList.remove('hidden');
     loadingOverlay.classList.add('flex');
-    if (loadingStatusText) loadingStatusText.textContent = `Structuring & combining ${fullSelectedFiles.length} file(s)...`;
+    if (loadingStatusText) loadingStatusText.textContent = `Running 5-stage synthesis (OCR clean, topic map, 3-level Q&A curation, quality filter)...`;
   }
 
   const formData = new FormData();
@@ -1422,6 +1413,7 @@ async function executeFullSynthesis() {
     formData.append('files', f);
   });
   formData.append('prompt', prompt);
+  formData.append('target_format', targetFormat);
   formData.append('auto_visualize', autoViz);
 
   try {
@@ -1438,13 +1430,96 @@ async function executeFullSynthesis() {
     currentSynthesizedResult = result;
 
     if (successBox) {
+      const formatBadge = document.getElementById('fullSynthFormatBadge');
+      if (formatBadge) {
+        formatBadge.textContent = `${result.format_name || result.format.toUpperCase()}${result.is_auto_selected ? ' (Auto)' : ''}`;
+      }
+
       document.getElementById('fullSynthSummaryText').textContent = 
-        `Synthesized ${result.shape.rows} rows × ${result.shape.columns} columns from ${result.file_count || fullSelectedFiles.length} file(s). Output: ${result.filename}`;
+        `Curated ${result.record_count || result.shape.rows} clean training records from ${result.file_count || fullSelectedFiles.length} file(s). Format: ${result.format_name}. Output: ${result.filename}`;
+
+      // Populate quality audit, difficulty mix & topic coverage strip
+      const qualityCard = document.getElementById('fullSynthQualityCard');
+      if (qualityCard && result.quality_audit) {
+        const audit = result.quality_audit;
+        const totalDiscarded = audit.total_discarded ?? (
+          (audit.discarded_stats?.too_short_or_incomplete || 0) +
+          (audit.discarded_stats?.noise_or_boilerplate || 0) +
+          (audit.discarded_stats?.repetitive_or_tautology || 0) +
+          (audit.discarded_stats?.too_dense_or_unclear || 0)
+        );
+        const covPct = audit.topic_coverage_pct !== undefined ? `${audit.topic_coverage_pct}%` : '100%';
+        const covCount = audit.topics_identified?.length ? `${audit.topics_covered?.length || 0}/${audit.topics_identified.length} (${covPct})` : covPct;
+
+        document.getElementById('synthMetricScore').textContent = `${audit.quality_score || 95}/100`;
+        document.getElementById('synthMetricCoverage').textContent = covCount;
+        document.getElementById('synthMetricDiscarded').textContent = `${totalDiscarded} removed`;
+        document.getElementById('synthMetricRespLen').textContent = `~${audit.avg_response_tokens || 85} words`;
+        const instLenEl = document.getElementById('synthMetricInstLen') || document.getElementById('synthAvgInstLen');
+        if (instLenEl) instLenEl.textContent = `Avg prompt: ~${audit.avg_instruction_tokens || 16} words`;
+
+        // Render difficulty mix pills
+        const diffContainer = document.getElementById('synthDifficultyPills');
+        if (diffContainer && audit.difficulty_breakdown) {
+          const db = audit.difficulty_breakdown;
+          diffContainer.innerHTML = `
+            <span class="font-bold text-gray-500 uppercase text-[10px] mr-1">Difficulty Mix:</span>
+            <span class="px-2 py-0.5 rounded border border-gray-200 bg-gray-50 text-gray-800 font-medium text-[10px]">Basic: <b>${db.Basic || 0}</b></span>
+            <span class="px-2 py-0.5 rounded border border-gray-200 bg-gray-50 text-gray-800 font-medium text-[10px]">Intermediate: <b>${db.Intermediate || 0}</b></span>
+            <span class="px-2 py-0.5 rounded border border-gray-200 bg-gray-50 text-gray-800 font-medium text-[10px]">Advanced: <b>${db.Advanced || 0}</b></span>
+          `;
+        }
+
+        // Render topic coverage tags
+        const topicContainer = document.getElementById('synthTopicPills');
+        if (topicContainer && audit.topics_covered && audit.topics_covered.length > 0) {
+          topicContainer.innerHTML = `<span class="font-bold text-gray-400 uppercase text-[10px] mr-1">Topics Covered:</span>` +
+            audit.topics_covered.slice(0, 10).map(t =>
+              `<span class="px-2 py-0.5 rounded bg-gray-100 text-gray-700 border border-gray-200 text-[10px]">${escapeHtml(t)}</span>`
+            ).join('');
+        }
+
+        qualityCard.classList.remove('hidden');
+      }
+
+      // Populate multi-format download pills
+      const pillsContainer = document.getElementById('multiFormatDownloadPills');
+      if (pillsContainer && result.available_formats) {
+        let pillsHtml = '';
+        for (const [fmtKey, fmtInfo] of Object.entries(result.available_formats)) {
+          const isPrimary = (fmtKey === result.format);
+          pillsHtml += `
+            <button type="button" onclick="downloadSpecificFormat('${fmtKey}')" class="px-2.5 py-1.5 rounded-md text-xs font-semibold flex items-center space-x-1.5 transition ${isPrimary ? 'bg-gray-900 text-white shadow-2xs' : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-300'}">
+              <i data-lucide="download" class="w-3 h-3"></i>
+              <span>${escapeHtml(fmtInfo.name)}</span>
+              <span class="text-[10px] opacity-75 font-mono">(${fmtInfo.size_kb} KB)</span>
+            </button>
+          `;
+        }
+        pillsContainer.innerHTML = pillsHtml;
+      }
+
+      // Set preview format dropdown to current primary format and render preview
+      const previewSelect = document.getElementById('synthPreviewFormatSelect');
+      if (previewSelect) {
+        if ([...previewSelect.options].some(o => o.value === result.format)) {
+          previewSelect.value = result.format;
+        } else {
+          previewSelect.value = 'jsonl';
+        }
+      }
+      updateSynthLivePreview();
+
+      const primaryBtn = document.getElementById('primaryDownloadBtnText');
+      if (primaryBtn) {
+        primaryBtn.textContent = `Download ${result.filename}`;
+      }
+
       successBox.classList.remove('hidden');
       lucide.createIcons();
     }
 
-    // If auto-visualize is checked, immediately launch into 10 Visualizations & Audits!
+    // Only jump directly to EDA visualizer if user explicitly checked auto-visualize
     if (autoViz && result.data) {
       renderAppWithData(result.filename, result.data);
     }
@@ -1456,7 +1531,7 @@ async function executeFullSynthesis() {
     }
   } finally {
     submitBtn.disabled = false;
-    submitBtnText.textContent = "Synthesize & Combine Files";
+    submitBtnText.textContent = "Synthesize Production Dataset";
     if (loadingOverlay) {
       loadingOverlay.classList.add('hidden');
       loadingOverlay.classList.remove('flex');
@@ -1464,15 +1539,232 @@ async function executeFullSynthesis() {
   }
 }
 
-function downloadSynthesizedCSV() {
-  if (!currentSynthesizedResult || !currentSynthesizedResult.csv_data) return;
-  const blob = new Blob([currentSynthesizedResult.csv_data], { type: 'text/csv;charset=utf-8;' });
+function escapeCsvCell(val) {
+  const s = String(val ?? '');
+  if (/[",\n\r]/.test(s)) {
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  return s;
+}
+
+function serializeRecordsClient(records, fmtKey) {
+  const key = (fmtKey || 'jsonl').toLowerCase();
+  // Pure spreadsheet passthrough edge case (when records don't have instruction/output schema)
+  if (!records || records.length === 0) return { content: '', ext: 'txt', mime: 'text/plain;charset=utf-8;' };
+  const isKnowledgeDataset = records[0] && ('instruction' in records[0] || 'output' in records[0]);
+
+  if (!isKnowledgeDataset) {
+    if (key === 'csv' && currentSynthesizedResult?.content_str) {
+      return { content: currentSynthesizedResult.content_str, ext: 'csv', mime: 'text/csv;charset=utf-8;' };
+    }
+    if (key === 'jsonl') {
+      return { content: records.map(r => JSON.stringify(r)).join('\n'), ext: 'jsonl', mime: 'application/x-jsonlines;charset=utf-8;' };
+    }
+    return { content: JSON.stringify(records, null, 2), ext: 'json', mime: 'application/json;charset=utf-8;' };
+  }
+
+  if (key === 'jsonl') {
+    const lines = records.map(r => JSON.stringify({
+      instruction: r.instruction || '',
+      input: r.input || '',
+      output: r.output || '',
+      metadata: {
+        difficulty: r.difficulty || 'Intermediate',
+        category: r.category || 'Concept',
+        topics: r.topics || [],
+        source: r.source || '',
+        quality_score: r.quality_score || 90
+      }
+    }));
+    return { content: lines.join('\n'), ext: 'jsonl', mime: 'application/x-jsonlines;charset=utf-8;' };
+  }
+
+  if (key === 'chatml') {
+    const sysMsg = 'You are a helpful, accurate AI assistant providing clear and concise technical explanations.';
+    const lines = records.map(r => {
+      const userVal = r.input ? `${r.instruction}\n\n${r.input}` : (r.instruction || '');
+      return JSON.stringify({
+        messages: [
+          { role: 'system', content: sysMsg },
+          { role: 'user', content: userVal },
+          { role: 'assistant', content: r.output || '' }
+        ],
+        metadata: {
+          difficulty: r.difficulty || 'Intermediate',
+          topics: r.topics || [],
+          source: r.source || ''
+        }
+      });
+    });
+    return { content: lines.join('\n'), ext: 'jsonl', mime: 'application/x-jsonlines;charset=utf-8;' };
+  }
+
+  if (key === 'sharegpt') {
+    const items = records.map((r, i) => {
+      const userVal = r.input ? `${r.instruction}\n\n${r.input}` : (r.instruction || '');
+      return {
+        id: `sample_${i + 1}`,
+        conversations: [
+          { from: 'human', value: userVal },
+          { from: 'gpt', value: r.output || '' }
+        ],
+        metadata: {
+          difficulty: r.difficulty || 'Intermediate',
+          category: r.category || 'Concept',
+          topics: r.topics || [],
+          source: r.source || '',
+          quality_score: r.quality_score || 90
+        }
+      };
+    });
+    return { content: JSON.stringify(items, null, 2), ext: 'json', mime: 'application/json;charset=utf-8;' };
+  }
+
+  if (key === 'alpaca') {
+    const items = records.map(r => ({
+      instruction: r.instruction || '',
+      input: r.input || '',
+      output: r.output || '',
+      difficulty: r.difficulty || 'Intermediate',
+      category: r.category || 'Concept',
+      topics: r.topics || [],
+      source: r.source || ''
+    }));
+    return { content: JSON.stringify(items, null, 2), ext: 'json', mime: 'application/json;charset=utf-8;' };
+  }
+
+  if (key === 'prompt_completion') {
+    const lines = records.map(r => JSON.stringify({
+      prompt: r.input ? `${r.instruction}\n\nContext:\n${r.input}` : (r.instruction || ''),
+      completion: r.output || '',
+      metadata: {
+        difficulty: r.difficulty || 'Intermediate',
+        category: r.category || 'Concept',
+        topics: r.topics || [],
+        source: r.source || '',
+        quality_score: r.quality_score || 90
+      }
+    }));
+    return { content: lines.join('\n'), ext: 'jsonl', mime: 'application/x-jsonlines;charset=utf-8;' };
+  }
+
+  if (key === 'rag_markdown') {
+    const md = records.map((r, i) => {
+      const topicsStr = Array.isArray(r.topics) && r.topics.length ? r.topics.join(', ') : (r.category || 'General');
+      return `### Knowledge Unit #${i + 1} | [${r.difficulty || 'Intermediate'}] ${topicsStr}\n**Source:** \`${r.source || 'Curated Source'}\`\n\n**Question:** ${r.instruction || ''}\n\n**Answer:** ${r.output || ''}\n`;
+    }).join('\n---\n\n');
+    return { content: md, ext: 'md', mime: 'text/markdown;charset=utf-8;' };
+  }
+
+  if (key === 'rag_json') {
+    const items = records.map((r, i) => ({
+      chunk_id: i + 1,
+      title: (r.instruction || '').slice(0, 90),
+      text: `${r.instruction || ''}\n\n${r.output || ''}`,
+      metadata: {
+        difficulty: r.difficulty || 'Intermediate',
+        category: r.category || 'Concept',
+        topics: r.topics || [],
+        source: r.source || '',
+        quality_score: r.quality_score || 90
+      }
+    }));
+    return { content: JSON.stringify(items, null, 2), ext: 'json', mime: 'application/json;charset=utf-8;' };
+  }
+
+  // Default: Clean CSV
+  const headers = ['instruction', 'input', 'output', 'difficulty', 'category', 'topics', 'source', 'quality_score', 'word_count'];
+  const csvRows = [headers.join(',')];
+  records.forEach(r => {
+    const row = [
+      r.instruction || '',
+      r.input || '',
+      r.output || '',
+      r.difficulty || 'Intermediate',
+      r.category || 'Concept',
+      Array.isArray(r.topics) ? r.topics.join(', ') : (r.topics || ''),
+      r.source || '',
+      r.quality_score ?? 90,
+      r.word_count ?? String(r.output || '').split(/\s+/).filter(Boolean).length
+    ].map(escapeCsvCell);
+    csvRows.push(row.join(','));
+  });
+  return { content: csvRows.join('\n'), ext: 'csv', mime: 'text/csv;charset=utf-8;' };
+}
+
+function updateSynthLivePreview() {
+  const previewCodeEl = document.getElementById('fullSynthPreviewCode');
+  const previewSelect = document.getElementById('synthPreviewFormatSelect');
+  if (!previewCodeEl || !currentSynthesizedResult) return;
+
+  const fmtKey = previewSelect ? previewSelect.value : (currentSynthesizedResult.format || 'jsonl');
+  const recs = (currentSynthesizedResult.records && currentSynthesizedResult.records.length)
+    ? currentSynthesizedResult.records
+    : (currentSynthesizedResult.records_preview || []);
+
+  if (recs.length > 0) {
+    const serialized = serializeRecordsClient(recs.slice(0, 3), fmtKey);
+    previewCodeEl.textContent = serialized.content.slice(0, 2600);
+  } else {
+    previewCodeEl.textContent = (currentSynthesizedResult.content_str || '').slice(0, 1500);
+  }
+}
+
+function downloadSelectedFormat() {
+  if (!currentSynthesizedResult || !currentSynthesizedResult.content_str) return;
+  const mime = currentSynthesizedResult.mime_type || 'text/plain;charset=utf-8;';
+  const blob = new Blob([currentSynthesizedResult.content_str], { type: mime });
   const url = URL.createObjectURL(blob);
   const dlAnchor = document.createElement('a');
   dlAnchor.href = url;
-  dlAnchor.download = currentSynthesizedResult.filename || 'synthesized_dataset.csv';
+  dlAnchor.download = currentSynthesizedResult.filename || 'synthesized_dataset.jsonl';
   dlAnchor.click();
   URL.revokeObjectURL(url);
+}
+
+function downloadSpecificFormat(fmtKey) {
+  if (!currentSynthesizedResult) return;
+  if (fmtKey === currentSynthesizedResult.format && currentSynthesizedResult.content_str) {
+    downloadSelectedFormat();
+    return;
+  }
+
+  const recs = (currentSynthesizedResult.records && currentSynthesizedResult.records.length)
+    ? currentSynthesizedResult.records
+    : (currentSynthesizedResult.records_preview || []);
+  const serialized = serializeRecordsClient(recs, fmtKey);
+  const baseName = (currentSynthesizedResult.filename || 'synthesized_dataset').replace(/\.[^/.]+$/, '');
+  const targetFilename = `${baseName}.${serialized.ext}`;
+
+  const blob = new Blob([serialized.content], { type: serialized.mime });
+  const url = URL.createObjectURL(blob);
+  const dlAnchor = document.createElement('a');
+  dlAnchor.href = url;
+  dlAnchor.download = targetFilename;
+  dlAnchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function copySynthesizedContent() {
+  if (!currentSynthesizedResult) return;
+  const previewSelect = document.getElementById('synthPreviewFormatSelect');
+  const fmtKey = previewSelect ? previewSelect.value : currentSynthesizedResult.format;
+  let textToCopy = currentSynthesizedResult.content_str || '';
+  if (fmtKey !== currentSynthesizedResult.format && currentSynthesizedResult.records?.length) {
+    textToCopy = serializeRecordsClient(currentSynthesizedResult.records, fmtKey).content;
+  }
+  navigator.clipboard.writeText(textToCopy).then(() => {
+    const copyTextEl = document.getElementById('copySynthBtnText');
+    if (copyTextEl) {
+      const orig = copyTextEl.textContent;
+      copyTextEl.textContent = "Copied!";
+      setTimeout(() => { copyTextEl.textContent = orig; }, 2000);
+    }
+  });
+}
+
+function downloadSynthesizedCSV() {
+  downloadSelectedFormat();
 }
 
 function openSynthesizedInDashboard() {

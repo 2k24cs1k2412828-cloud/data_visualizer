@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from typing import Optional, List
 from analytics import analyze_dataset
-from ai_synthesizer import synthesize_multiple_files
+from ai_synthesizer import synthesize_multi_format_files, SUPPORTED_FORMATS
 from auto_preprocessor import clean_and_preprocess_dataset
 
 warnings.filterwarnings("ignore")
@@ -180,16 +180,24 @@ def reanalyze(target_col: str = Form(...)):
         "data": analysis
     }
 
+@app.get("/api/synthesizer-formats")
+def get_synthesizer_formats():
+    """Returns available output formats and metadata."""
+    return {"formats": SUPPORTED_FORMATS}
+
 @app.post("/api/synthesize")
 async def synthesize_file(
     files: List[UploadFile] = File(...),
     prompt: Optional[str] = Form(""),
+    target_format: Optional[str] = Form("auto"),
     auto_visualize: Optional[bool] = Form(True)
 ):
     """
-    Multi-Format Dataset Synthesizer.
-    Takes N number of files in ANY format (PDF, JSON, Excel, TXT, CSV) + user prompt,
-    synthesizes and combines them into a single clean model-ready CSV dataset.
+    Intelligent Multi-Format Dataset Synthesizer (Next-Gen).
+    Takes N files in ANY format (PDF, DOCX, JSON, Excel, TXT, CSV),
+    deeply cleans and structures knowledge units (Instruction -> Response pairs),
+    automatically infers or converts into the optimal training format:
+    JSONL, ShareGPT/ChatML, Alpaca JSON, RAG Markdown, or Tabular CSV.
     """
     try:
         if not files:
@@ -204,37 +212,46 @@ async def synthesize_file(
         if not files_data:
             raise HTTPException(status_code=400, detail="All uploaded files are empty.")
 
-        # Run multi-file synthesizer
-        df = synthesize_multiple_files(files_data, prompt or "")
+        # Run intelligent multi-format synthesizer
+        res = synthesize_multi_format_files(
+            files_data, 
+            user_prompt=prompt or "", 
+            target_format=target_format or "auto"
+        )
 
-        if df.empty:
+        df_tabular = res.get("tabular_df")
+        if df_tabular is None or df_tabular.empty:
             raise HTTPException(status_code=400, detail="Synthesized dataset contains no records.")
 
-        # Convert to CSV string for direct download
-        csv_buffer = io.StringIO()
-        df.to_csv(csv_buffer, index=False)
-        csv_string = csv_buffer.getvalue()
-
-        if len(files_data) == 1:
-            clean_filename = f"synthesized_{os.path.splitext(files_data[0][1])[0]}.csv"
-        else:
-            clean_filename = f"unified_dataset_{len(files_data)}_files.csv"
-
-        # If user wants instant visualization
+        # Pre-compute lightweight EDA payload so "Open in EDA Dashboard" always works immediately
         analysis = None
-        if auto_visualize:
-            analysis = analyze_dataset(df)
-            current_session["df"] = df
-            current_session["filename"] = clean_filename
-            current_session["last_analysis"] = analysis
+        if not df_tabular.empty:
+            try:
+                analysis = analyze_dataset(df_tabular)
+                current_session["df"] = df_tabular
+                current_session["filename"] = res["filename"]
+                current_session["last_analysis"] = analysis
+            except Exception as viz_err:
+                print(f"[Visualizer] Secondary analysis note: {viz_err}")
 
         return {
             "success": True,
-            "filename": clean_filename,
+            "filename": res["filename"],
+            "format": res["format"],
+            "format_name": res["format_name"],
+            "is_auto_selected": res.get("is_auto_selected", False),
+            "inferred_format": res.get("inferred_format"),
             "file_count": len(files_data),
-            "csv_data": csv_string,
-            "shape": {"rows": int(len(df)), "columns": int(len(df.columns))},
-            "columns": list(df.columns),
+            "record_count": res["record_count"],
+            "content_str": res["content_str"],
+            "mime_type": res["mime_type"],
+            "records": res.get("records", []),
+            "records_preview": res["records_preview"],
+            "sources": res.get("sources", []),
+            "quality_audit": res.get("quality_audit", {}),
+            "available_formats": res["available_formats"],
+            "shape": {"rows": int(len(df_tabular)), "columns": int(len(df_tabular.columns))},
+            "columns": list(df_tabular.columns),
             "data": analysis
         }
     except Exception as e:

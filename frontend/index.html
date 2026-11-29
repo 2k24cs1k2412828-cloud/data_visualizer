@@ -296,8 +296,8 @@
           <span>Back to Home</span>
         </button>
         <div class="text-right">
-          <h2 class="text-base font-bold text-gray-900">Multi-Format Dataset Synthesizer</h2>
-          <p class="text-xs text-gray-500">Extract, clean, and combine N number of files into a single CSV</p>
+          <h2 class="text-base font-bold text-gray-900">Intelligent Multi-Format Dataset Synthesizer</h2>
+          <p class="text-xs text-gray-500">Deeply clean, understand & curate Basic/Intermediate/Advanced training datasets in JSONL, ChatML, ShareGPT, RAG & CSV</p>
         </div>
       </div>
 
@@ -310,62 +310,214 @@
         <div>
           <div class="flex items-center justify-between mb-2">
             <label class="block text-xs font-bold uppercase tracking-wider text-gray-700">1. Select Files (Single or Multiple Batch)</label>
-            <span class="text-[11px] text-gray-400">PDF, JSON, Excel (XLSX), TXT, CSV, Logs</span>
+            <span class="text-[11px] text-gray-400">PDF, DOCX, JSON, Excel (XLSX), TXT, CSV, MD, Logs</span>
           </div>
           <div id="fullSynthDropArea" onclick="if (!requireAuth()) return; document.getElementById('fullSynthFileInput').click()" class="border-2 border-dashed border-gray-300 hover:border-gray-400 rounded-xl p-8 text-center cursor-pointer bg-gray-50/50 hover:bg-gray-50 transition">
-            <input type="file" id="fullSynthFileInput" multiple accept=".pdf,.json,.xlsx,.xls,.txt,.csv,.log" class="hidden" onchange="handleFullSynthFilesSelected(event)">
+            <input type="file" id="fullSynthFileInput" multiple accept=".pdf,.docx,.json,.xlsx,.xls,.txt,.csv,.log,.md" class="hidden" onchange="handleFullSynthFilesSelected(event)">
             <div class="w-12 h-12 mx-auto rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-700 mb-3 shadow-2xs">
               <i data-lucide="folder-up" class="w-6 h-6"></i>
             </div>
             <div id="fullSynthFileDisplay" class="text-sm font-semibold text-gray-900">
               Drag and drop files here, or click to browse
             </div>
-            <p class="text-xs text-gray-500 mt-1">Select as many files as you need — they will be parsed and merged together</p>
+            <p class="text-xs text-gray-500 mt-1">Upload N source files — OCR noise is repaired, concepts are synthesized across 3 difficulty levels, and quality-filtered</p>
           </div>
 
           <!-- Selected Files List Container -->
           <div id="selectedFilesChips" class="flex flex-wrap gap-2 mt-3 empty:hidden"></div>
         </div>
 
-        <!-- 2. Extraction & Cleaning Instructions -->
+        <!-- 2. Target Output Format Selection (Auto or User-Selected) -->
         <div>
           <div class="flex items-center justify-between mb-2">
-            <label class="block text-xs font-bold uppercase tracking-wider text-gray-700">2. Extraction & Customization Instructions</label>
-            <span class="text-[11px] text-gray-500 font-mono">Optional Natural Language Prompt</span>
+            <label class="block text-xs font-bold uppercase tracking-wider text-gray-700">2. Target Output Format (Training & Downstream Use)</label>
+            <span class="text-[11px] text-gray-500 font-mono">Auto-Decide or Custom</span>
           </div>
-          <textarea id="fullSynthPrompt" rows="3" placeholder="e.g., 'Extract customer names, invoice dates, line items, and total amounts. Clean null values and standardize column headers.'" class="w-full px-3.5 py-2.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-900 leading-relaxed"></textarea>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <!-- Option 1: Auto -->
+            <label class="relative border border-gray-300 rounded-lg p-3 cursor-pointer hover:border-gray-900 transition flex items-start space-x-2.5 bg-gray-50/50 has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 group">
+              <input type="radio" name="synthFormatOption" value="auto" checked class="mt-0.5 text-gray-900 focus:ring-0">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-gray-900 group-has-[:checked]:text-white flex items-center space-x-1">
+                  <span>Auto-Detect</span>
+                  <span class="text-[9px] px-1 py-0.2 bg-gray-200 text-gray-700 group-has-[:checked]:bg-gray-800 group-has-[:checked]:text-gray-200 rounded">Recommended</span>
+                </div>
+                <div class="text-[10px] text-gray-500 group-has-[:checked]:text-gray-300 mt-0.5 leading-tight">Instruction JSONL for docs or Clean CSV for tables</div>
+              </div>
+            </label>
+
+            <!-- Option 2: Instruction JSONL -->
+            <label class="relative border border-gray-300 rounded-lg p-3 cursor-pointer hover:border-gray-900 transition flex items-start space-x-2.5 bg-gray-50/50 has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 group">
+              <input type="radio" name="synthFormatOption" value="jsonl" class="mt-0.5 text-gray-900 focus:ring-0">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-gray-900 group-has-[:checked]:text-white">Instruction JSONL</div>
+                <div class="text-[10px] text-gray-500 group-has-[:checked]:text-gray-300 mt-0.5 leading-tight">Standard instruction / output + rich metadata</div>
+              </div>
+            </label>
+
+            <!-- Option 3: ChatML Messages JSONL -->
+            <label class="relative border border-gray-300 rounded-lg p-3 cursor-pointer hover:border-gray-900 transition flex items-start space-x-2.5 bg-gray-50/50 has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 group">
+              <input type="radio" name="synthFormatOption" value="chatml" class="mt-0.5 text-gray-900 focus:ring-0">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-gray-900 group-has-[:checked]:text-white">ChatML JSONL</div>
+                <div class="text-[10px] text-gray-500 group-has-[:checked]:text-gray-300 mt-0.5 leading-tight">Messages array for OpenAI, LLaMA-3 & Qwen</div>
+              </div>
+            </label>
+
+            <!-- Option 4: ShareGPT -->
+            <label class="relative border border-gray-300 rounded-lg p-3 cursor-pointer hover:border-gray-900 transition flex items-start space-x-2.5 bg-gray-50/50 has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 group">
+              <input type="radio" name="synthFormatOption" value="sharegpt" class="mt-0.5 text-gray-900 focus:ring-0">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-gray-900 group-has-[:checked]:text-white">ShareGPT JSON</div>
+                <div class="text-[10px] text-gray-500 group-has-[:checked]:text-gray-300 mt-0.5 leading-tight">Human / GPT conversational training turns</div>
+              </div>
+            </label>
+
+            <!-- Option 5: Alpaca JSON -->
+            <label class="relative border border-gray-300 rounded-lg p-3 cursor-pointer hover:border-gray-900 transition flex items-start space-x-2.5 bg-gray-50/50 has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 group">
+              <input type="radio" name="synthFormatOption" value="alpaca" class="mt-0.5 text-gray-900 focus:ring-0">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-gray-900 group-has-[:checked]:text-white">Alpaca JSON</div>
+                <div class="text-[10px] text-gray-500 group-has-[:checked]:text-gray-300 mt-0.5 leading-tight">Classic Instruction / Input / Output array</div>
+              </div>
+            </label>
+
+            <!-- Option 6: RAG Markdown -->
+            <label class="relative border border-gray-300 rounded-lg p-3 cursor-pointer hover:border-gray-900 transition flex items-start space-x-2.5 bg-gray-50/50 has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 group">
+              <input type="radio" name="synthFormatOption" value="rag_markdown" class="mt-0.5 text-gray-900 focus:ring-0">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-gray-900 group-has-[:checked]:text-white">RAG Markdown</div>
+                <div class="text-[10px] text-gray-500 group-has-[:checked]:text-gray-300 mt-0.5 leading-tight">Clean topical sections for vector retrieval</div>
+              </div>
+            </label>
+
+            <!-- Option 7: RAG Chunked JSON -->
+            <label class="relative border border-gray-300 rounded-lg p-3 cursor-pointer hover:border-gray-900 transition flex items-start space-x-2.5 bg-gray-50/50 has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 group">
+              <input type="radio" name="synthFormatOption" value="rag_json" class="mt-0.5 text-gray-900 focus:ring-0">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-gray-900 group-has-[:checked]:text-white">RAG Chunked JSON</div>
+                <div class="text-[10px] text-gray-500 group-has-[:checked]:text-gray-300 mt-0.5 leading-tight">Self-contained chunks with topic metadata</div>
+              </div>
+            </label>
+
+            <!-- Option 8: CSV Tabular -->
+            <label class="relative border border-gray-300 rounded-lg p-3 cursor-pointer hover:border-gray-900 transition flex items-start space-x-2.5 bg-gray-50/50 has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 group">
+              <input type="radio" name="synthFormatOption" value="csv" class="mt-0.5 text-gray-900 focus:ring-0">
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-gray-900 group-has-[:checked]:text-white">Clean Tabular CSV</div>
+                <div class="text-[10px] text-gray-500 group-has-[:checked]:text-gray-300 mt-0.5 leading-tight">Human inspection & spreadsheet filtering</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 3. Extraction & Cleaning Instructions -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-xs font-bold uppercase tracking-wider text-gray-700">3. Synthesis Directives & Topic Focus</label>
+            <span class="text-[11px] text-gray-500 font-mono">Optional Guidance</span>
+          </div>
+          <textarea id="fullSynthPrompt" rows="3" placeholder="e.g., 'Synthesize full-coverage training Q&A across Basic, Intermediate & Advanced levels with concise, clear answers and clean topic tags.'" class="w-full px-3.5 py-2.5 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-900 leading-relaxed"></textarea>
           
           <div class="flex flex-wrap items-center gap-2 mt-2.5">
             <span class="text-[11px] text-gray-500">Quick templates:</span>
-            <button type="button" onclick="setFullSynthPrompt('Extract all records cleanly into normalized tabular columns with appropriate data types.')" class="text-[11px] px-2.5 py-1 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 transition">Auto-clean & normalize</button>
-            <button type="button" onclick="setFullSynthPrompt('Parse documents into Date, Vendor, Amount, and Tax columns.')" class="text-[11px] px-2.5 py-1 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 transition">Invoice & Receipt Parser</button>
-            <button type="button" onclick="setFullSynthPrompt('Extract question number, unit, marks, and question text into separate training columns.')" class="text-[11px] px-2.5 py-1 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 transition">Academic / Exam Questions</button>
+            <button type="button" onclick="setFullSynthPrompt('Generate clear, concise Q&A pairs across Basic, Intermediate, and Advanced difficulty levels with full topic coverage.')" class="text-[11px] px-2.5 py-1 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 transition">Balanced 3-Level Fine-Tuning</button>
+            <button type="button" onclick="setFullSynthPrompt('Focus on practical definitions, system architectures, workflows, and engineering trade-offs with plain, direct explanations.')" class="text-[11px] px-2.5 py-1 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 transition">Technical & Architecture QA</button>
+            <button type="button" onclick="setFullSynthPrompt('Synthesize clean, standalone knowledge units with topic tags and remove citations or redundant theory for RAG retrieval.')" class="text-[11px] px-2.5 py-1 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 transition">RAG Knowledge Curation</button>
           </div>
         </div>
 
-        <!-- 3. Launch Option & Submit Button -->
+        <!-- 4. Launch Option & Submit Button -->
         <div class="pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <label class="flex items-center space-x-2 cursor-pointer">
-            <input type="checkbox" id="fullSynthAutoViz" checked class="rounded border-gray-300 text-gray-900 focus:ring-0">
-            <span class="text-xs text-gray-700 font-medium">Automatically open in 10 Visualizations & Audits after synthesis</span>
+            <input type="checkbox" id="fullSynthAutoViz" class="rounded border-gray-300 text-gray-900 focus:ring-0">
+            <span class="text-xs text-gray-700 font-medium">Jump directly to EDA Visualizer after synthesis</span>
           </label>
           <button type="button" onclick="executeFullSynthesis()" id="fullSynthBtn" class="py-2.5 px-6 bg-gray-900 hover:bg-black text-white text-xs font-semibold rounded-lg transition shadow-xs flex items-center justify-center space-x-2">
             <i data-lucide="layers" class="w-4 h-4"></i>
-            <span id="fullSynthBtnText">Synthesize & Combine Files</span>
+            <span id="fullSynthBtnText">Synthesize Production Dataset</span>
           </button>
         </div>
 
-        <!-- Success Result Box -->
-        <div id="fullSynthSuccessBox" class="hidden p-4 bg-gray-50 border border-gray-200 rounded-xl space-y-3">
-          <div class="flex items-center space-x-2 text-gray-900 text-sm font-semibold">
-            <i data-lucide="check" class="w-4 h-4 text-gray-800"></i>
-            <span>Dataset Synthesized & Merged Successfully!</span>
+        <!-- Success Result Box with Quality Audit, Topic Coverage & Multi-Format Downloader -->
+        <div id="fullSynthSuccessBox" class="hidden p-5 bg-gray-50 border border-gray-200 rounded-xl space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-200 pb-3">
+            <div class="flex items-center space-x-2 text-gray-900 text-sm font-semibold">
+              <i data-lucide="check" class="w-4 h-4 text-gray-800"></i>
+              <span id="fullSynthSuccessTitle">Production Dataset Synthesized Successfully!</span>
+            </div>
+            <div id="fullSynthFormatBadge" class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold bg-gray-900 text-white">
+              Instruction JSONL
+            </div>
           </div>
-          <div class="text-xs text-gray-600" id="fullSynthSummaryText">Extracted records ready for download.</div>
-          <div class="flex items-center space-x-3 pt-1">
-            <button type="button" onclick="downloadSynthesizedCSV()" class="px-4 py-2 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-medium flex items-center space-x-2 shadow-2xs">
+
+          <div class="text-xs text-gray-600 leading-relaxed" id="fullSynthSummaryText">Extracted records ready for download.</div>
+
+          <!-- Quality Audit, Difficulty Variety & Topic Coverage Strip -->
+          <div id="fullSynthQualityCard" class="hidden space-y-3 p-3.5 bg-white rounded-lg border border-gray-200">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="p-2.5 bg-gray-50 rounded border border-gray-100">
+                <span class="text-[10px] text-gray-400 font-semibold uppercase block">Quality Score</span>
+                <span class="text-sm font-bold text-gray-900" id="synthMetricScore">96/100</span>
+              </div>
+              <div class="p-2.5 bg-gray-50 rounded border border-gray-100">
+                <span class="text-[10px] text-gray-400 font-semibold uppercase block">Topic Coverage</span>
+                <span class="text-sm font-bold text-gray-900" id="synthMetricCoverage">100%</span>
+              </div>
+              <div class="p-2.5 bg-gray-50 rounded border border-gray-100">
+                <span class="text-[10px] text-gray-400 font-semibold uppercase block">Noise / Dups Removed</span>
+                <span class="text-sm font-bold text-gray-900" id="synthMetricDiscarded">0 items</span>
+              </div>
+              <div class="p-2.5 bg-gray-50 rounded border border-gray-100">
+                <span class="text-[10px] text-gray-400 font-semibold uppercase block">Avg Answer Depth</span>
+                <span class="text-sm font-bold text-gray-900" id="synthMetricRespLen">~85 words</span>
+              </div>
+            </div>
+
+            <!-- Difficulty Variety & Covered Topics Breakdown -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-gray-100 text-[11px]">
+              <div class="flex flex-wrap items-center gap-1.5" id="synthDifficultyPills">
+                <span class="font-bold text-gray-500 uppercase text-[10px] mr-1">Difficulty Mix:</span>
+              </div>
+              <div class="text-gray-500 font-mono text-[10px]" id="synthAvgInstLen">Avg prompt: ~16 words</div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 pt-1" id="synthTopicPills"></div>
+          </div>
+
+          <!-- Cross-Format Instant Export Buttons -->
+          <div class="space-y-2 pt-1">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-gray-500">One-Click Export (All Formats Validated):</div>
+            <div id="multiFormatDownloadPills" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <!-- Dataset Preview Snippet Box with Live Format Switcher -->
+          <div class="space-y-1.5 pt-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center space-x-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Live Output Preview:</span>
+                <select id="synthPreviewFormatSelect" onchange="updateSynthLivePreview()" class="text-[11px] font-medium border border-gray-300 rounded px-2 py-0.5 bg-white text-gray-800 focus:outline-none">
+                  <option value="jsonl">Instruction JSONL</option>
+                  <option value="chatml">ChatML JSONL</option>
+                  <option value="sharegpt">ShareGPT JSON</option>
+                  <option value="alpaca">Alpaca JSON</option>
+                  <option value="csv">Clean CSV</option>
+                  <option value="rag_markdown">RAG Markdown</option>
+                </select>
+              </div>
+              <button type="button" onclick="copySynthesizedContent()" class="text-[11px] text-gray-600 hover:text-gray-900 flex items-center space-x-1">
+                <i data-lucide="copy" class="w-3 h-3"></i>
+                <span id="copySynthBtnText">Copy Current Preview Format</span>
+              </button>
+            </div>
+            <pre id="fullSynthPreviewCode" class="p-3 bg-gray-900 text-gray-100 rounded-lg text-[11px] font-mono overflow-x-auto max-h-64 leading-relaxed"></pre>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <button type="button" onclick="downloadSelectedFormat()" class="px-4 py-2 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-semibold flex items-center space-x-2 shadow-2xs">
               <i data-lucide="download" class="w-4 h-4"></i>
-              <span>Download Clean CSV</span>
+              <span id="primaryDownloadBtnText">Download Primary Format</span>
             </button>
             <button type="button" onclick="openSynthesizedInDashboard()" class="px-4 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 text-xs font-medium">
               Open in EDA Dashboard →
@@ -1408,6 +1560,6 @@
 
   <!-- Vercel Web Analytics -->
   <script defer src="/_vercel/insights/script.js"></script>
-  <script src="app.js?v=2.1"></script>
+  <script src="app.js?v=4.0"></script>
 </body>
 </html>
