@@ -7,6 +7,27 @@ let chartInstances = {};
 let activeSessionId = null;
 let activeSourceState = { type: null, file: null, sampleName: null, csvData: null };
 
+// Route Vercel / external static origins directly to Render backend to bypass Vercel's 4.5MB limit & timeouts
+const RENDER_BACKEND_URL = 'https://data-visualizer-fa0w.onrender.com';
+const API_BASE_URL = (
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '127.0.0.1' ||
+  window.location.hostname.endsWith('.onrender.com')
+) ? '' : RENDER_BACKEND_URL;
+
+function apiUrl(path) {
+  return `${API_BASE_URL}${path}`;
+}
+
+async function parseApiJson(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch (_) {
+    throw new Error(res.ok ? 'Invalid JSON response from server.' : `Server returned HTTP ${res.status}. If backend was sleeping, retry in a moment.`);
+  }
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -33,7 +54,12 @@ const SAAS_COLORS = {
 document.addEventListener('DOMContentLoaded', () => {
   lucide.createIcons();
   setupUploadListeners();
-  
+
+  // Pre-warm remote Render backend silently while user explores UI or signs in
+  if (API_BASE_URL) {
+    fetch(apiUrl('/api/health')).catch(() => {});
+  }
+
   // Re-render canvas heatmap when window is resized
   window.addEventListener('resize', () => {
     const vizTab = document.getElementById('tabContentVisualizations');
@@ -155,11 +181,11 @@ async function handleFileUpload(file) {
   formData.append('file', file);
 
   try {
-    const res = await fetch('/api/upload', {
+    const res = await fetch(apiUrl('/api/upload'), {
       method: 'POST',
       body: formData
     });
-    const result = await res.json();
+    const result = await parseApiJson(res);
     if (!res.ok) throw new Error(result.detail || "Failed to process dataset");
 
     activeSessionId = result.session_id || null;
@@ -177,8 +203,8 @@ async function loadSample(sampleName) {
   if (!requireAuth()) return;
   showLoading(true, `Loading demo dataset...`);
   try {
-    const res = await fetch(`/api/sample/${sampleName}`);
-    const result = await res.json();
+    const res = await fetch(apiUrl(`/api/sample/${sampleName}`));
+    const result = await parseApiJson(res);
     if (!res.ok) throw new Error(result.detail || "Failed to load sample");
     activeSessionId = result.session_id || null;
     activeSourceState = { type: 'sample', file: null, sampleName: sampleName, csvData: null };
@@ -203,7 +229,7 @@ async function onTargetChanged() {
   }
 
   try {
-    let res = await fetch('/api/reanalyze', {
+    let res = await fetch(apiUrl('/api/reanalyze'), {
       method: 'POST',
       body: formData
     });
@@ -218,9 +244,9 @@ async function onTargetChanged() {
       } else if (activeSourceState.type === 'csv' && activeSourceState.csvData) {
         retryData.append('csv_data', activeSourceState.csvData);
       }
-      res = await fetch('/api/reanalyze', { method: 'POST', body: retryData });
+      res = await fetch(apiUrl('/api/reanalyze'), { method: 'POST', body: retryData });
     }
-    const result = await res.json();
+    const result = await parseApiJson(res);
     if (!res.ok) throw new Error(result.detail || "Reanalysis failed");
     if (result.session_id) activeSessionId = result.session_id;
     renderAppWithData(result.filename, result.data);
@@ -1440,12 +1466,12 @@ async function executeFullSynthesis() {
   formData.append('auto_visualize', autoViz);
 
   try {
-    const res = await fetch('/api/synthesize', {
+    const res = await fetch(apiUrl('/api/synthesize'), {
       method: 'POST',
       body: formData
     });
 
-    const result = await res.json();
+    const result = await parseApiJson(res);
     if (!res.ok) {
       throw new Error(result.detail || "Failed to synthesize dataset.");
     }
@@ -1893,12 +1919,12 @@ async function executePreprocessing(sampleName = null) {
   }
 
   try {
-    const res = await fetch('/api/preprocess', {
+    const res = await fetch(apiUrl('/api/preprocess'), {
       method: 'POST',
       body: formData
     });
 
-    const result = await res.json();
+    const result = await parseApiJson(res);
     if (!res.ok) {
       throw new Error(result.detail || "Failed to preprocess dataset.");
     }

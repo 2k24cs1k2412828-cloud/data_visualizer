@@ -30,17 +30,19 @@ app = FastAPI(
     openapi_url=None if is_prod else "/openapi.json"
 )
 
-# CORS Security: restrict methods and headers
+# CORS Security: allow Vercel deployments, Render host, custom domain & local dev
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "https://datavisualizer-seven.vercel.app",
+        "https://data-visualizer-fa0w.onrender.com",
         "http://localhost:8501",
         "http://127.0.0.1:8501",
         "http://localhost:8000"
     ],
+    allow_origin_regex=r"^https://([a-zA-Z0-9-]+\.)?(vercel\.app|onrender\.com|mayanksoni\.xyz)$",
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
 
