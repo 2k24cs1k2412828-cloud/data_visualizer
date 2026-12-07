@@ -14,38 +14,78 @@ import io
 import json
 import re
 import math
+import time
+import random
 import zipfile
+import threading
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import pandas as pd
 import numpy as np
-import urllib.request
-import urllib.error
+import requests
+from requests.adapters import HTTPAdapter
 from typing import Optional, List, Dict, Any, Tuple
 
 
+_KEY_LOCK = threading.Lock()
+_KEY_INDEX = 0
+_KEY_COOLDOWNS: Dict[str, float] = {}
+_GEMINI_SEMAPHORE = threading.Semaphore(25)
+
+_HTTP_SESSION = requests.Session()
+_HTTP_ADAPTER = HTTPAdapter(pool_connections=32, pool_maxsize=64)
+_HTTP_SESSION.mount("https://", _HTTP_ADAPTER)
+_HTTP_SESSION.mount("http://", _HTTP_ADAPTER)
+
+
+def get_api_keys() -> list[str]:
+    """
+    Loads one or more Gemini API keys from GEMINI_API_KEYS / GEMINI_API_KEY env vars
+    or the local .env file (supports comma, whitespace, or newline-separated keys).
+    """
+    raw_sources: list[str] = []
+    for var in ("GEMINI_API_KEYS", "GEMINI_API_KEY"):
+        val = os.getenv(var, "")
+        if val:
+            raw_sources.append(val)
+
+    env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+    if os.path.exists(env_path):
+        try:
+            with open(env_path, "r") as f:
+                for line in f:
+                    s = line.strip()
+                    if not s or s.startswith("#") or "=" not in s:
+                        continue
+                    k, v = s.split("=", 1)
+                    if k.strip() in ("GEMINI_API_KEYS", "GEMINI_API_KEY"):
+                        raw_sources.append(v)
+        except Exception:
+            pass
+
+    keys: list[str] = []
+    seen = set()
+    for src in raw_sources:
+        cleaned_src = src.strip().strip('"').strip("'")
+        for part in re.split(r"[\s,;]+", cleaned_src):
+            tok = part.strip().strip('"').strip("'")
+            if tok and "your_gemini" not in tok and tok not in seen:
+                seen.add(tok)
+                keys.append(tok)
+    return keys
+
+
 def get_api_key() -> str:
-    """Loads GEMINI_API_KEY from environment or local .env file."""
-    key = os.getenv("GEMINI_API_KEY", "")
-    if not key:
-        env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-        if os.path.exists(env_path):
-            try:
-                with open(env_path, "r") as f:
-                    for line in f:
-                        if line.strip().startswith("GEMINI_API_KEY="):
-                            key = line.strip().split("=", 1)[1].strip().strip('"').strip("'")
-                            break
-            except Exception:
-                pass
-    return key
+    """Returns the next available Gemini API key."""
+    keys = get_api_keys()
+    return keys[0] if keys else ""
 
 
 FALLBACK_MODELS = [
     "gemini-flash-lite-latest",
+    "gemini-2.5-flash-lite",
     "gemini-3.5-flash-lite",
-    "gemini-flash-latest",
-    "gemini-3.8-flash"
+    "gemini-3.1-flash-lite",
 ]
 
 SUPPORTED_FORMATS = {
@@ -99,11 +139,36 @@ SUPPORTED_FORMATS = {
 DIFFICULTY_LEVELS = ("Basic", "Intermediate", "Advanced")
 
 
+def _next_rotated_keys(all_keys: list[str]) -> list[str]:
+    """Returns keys in round-robin order prioritizing keys not on cooldown."""
+    now = time.monotonic()
+    with _KEY_LOCK:
+        global _KEY_INDEX
+        n = len(all_keys)
+        start = _KEY_INDEX % n
+        _KEY_INDEX = (_KEY_INDEX + 1) % n
+        ordered = [all_keys[(start + i) % n] for i in range(n)]
+        healthy = [k for k in ordered if _KEY_COOLDOWNS.get(k, 0.0) <= now]
+        cooled = sorted(
+            [k for k in ordered if _KEY_COOLDOWNS.get(k, 0.0) > now],
+            key=lambda k: _KEY_COOLDOWNS.get(k, 0.0)
+        )
+    return healthy + cooled[:1] if healthy else cooled
+
+
+def _mark_key_cooldown(key: str, seconds: float) -> None:
+    with _KEY_LOCK:
+        _KEY_COOLDOWNS[key] = max(_KEY_COOLDOWNS.get(key, 0.0), time.monotonic() + seconds)
+
+
 def call_gemini(prompt: str, system_instruction: str = None, temperature: float = 0.25) -> str:
-    """Invokes generative backend with reliable fallback across high-throughput models."""
-    api_key = get_api_key()
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY not configured.")
+    """
+    Invokes generative backend using pooled HTTPS connections, multi-key round-robin
+    rotation, per-key 429/401 cooldowns, and reliable fallback models.
+    """
+    api_keys = get_api_keys()
+    if not api_keys:
+        raise RuntimeError("GEMINI_API_KEY / GEMINI_API_KEYS not configured.")
 
     last_err = None
     payload = {
@@ -116,26 +181,47 @@ def call_gemini(prompt: str, system_instruction: str = None, temperature: float 
     if system_instruction:
         payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
 
-    body = json.dumps(payload).encode("utf-8")
+    rotated_keys = _next_rotated_keys(api_keys)
 
-    for model_name in FALLBACK_MODELS:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=18) as response:
-                res_data = json.loads(response.read().decode("utf-8"))
-                candidates = res_data.get("candidates", [])
-                if candidates and "content" in candidates[0]:
-                    parts = candidates[0]["content"].get("parts", [])
-                    if parts:
-                        return parts[0].get("text", "")
-        except urllib.error.HTTPError as e:
-            err_msg = e.read().decode("utf-8", errors="ignore")
-            last_err = f"HTTP {e.code}: {err_msg}"
-            continue
-        except Exception as e:
-            last_err = str(e)
-            continue
+    with _GEMINI_SEMAPHORE:
+        # Try rotating across keys on primary model first, then fallback models
+        attempts = []
+        for model_name in FALLBACK_MODELS:
+            for key in rotated_keys:
+                attempts.append((model_name, key))
+
+        # Bound maximum retries per call to avoid long hangs under high load
+        max_attempts = min(len(attempts), max(4, len(rotated_keys) + 2))
+        for idx, (model_name, api_key) in enumerate(attempts[:max_attempts]):
+            now = time.monotonic()
+            if _KEY_COOLDOWNS.get(api_key, 0.0) > now and idx < max_attempts - 1:
+                continue
+
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+            try:
+                resp = _HTTP_SESSION.post(url, json=payload, timeout=18)
+                if resp.status_code == 200:
+                    res_data = resp.json()
+                    candidates = res_data.get("candidates", [])
+                    if candidates and "content" in candidates[0]:
+                        parts = candidates[0]["content"].get("parts", [])
+                        if parts:
+                            return parts[0].get("text", "")
+                    last_err = "Empty candidates in model response"
+                    continue
+
+                err_msg = resp.text[:300]
+                last_err = f"HTTP {resp.status_code}: {err_msg}"
+                if resp.status_code in (401, 403):
+                    _mark_key_cooldown(api_key, 300.0)
+                elif resp.status_code == 429:
+                    _mark_key_cooldown(api_key, 15.0)
+                    time.sleep(0.15 + random.uniform(0.0, 0.2))
+                elif resp.status_code in (500, 502, 503, 504):
+                    time.sleep(0.2 + random.uniform(0.0, 0.25))
+            except Exception as e:
+                last_err = str(e)
+                continue
 
     raise RuntimeError(f"Engine request failed across all providers: {last_err}")
 
@@ -1003,7 +1089,7 @@ def evaluate_and_filter_records(
         if score >= MIN_ACCEPTABLE_QUALITY_SCORE:
             r["quality_score"] = score
             scored_candidates.append(r)
-        elif allow_regeneration and len(items_to_polish) < 6:
+        elif allow_regeneration and len(items_to_polish) < 4:
             items_to_polish.append(r)
         else:
             discarded_stats["below_95_discarded"] += 1
@@ -1411,8 +1497,8 @@ def synthesize_multi_format_files(
     if not all_chunks_with_source:
         raise ValueError("Could not extract readable text content from the uploaded files.")
 
-    # Cap total synthesis chunks cleanly to protect serverless latency while merging evenly if huge
-    max_chunks = 14
+    # Cap total synthesis chunks cleanly to protect serverless & multi-user throughput
+    max_chunks = 8
     if len(all_chunks_with_source) > max_chunks:
         step = len(all_chunks_with_source) / max_chunks
         sampled_indices = sorted({min(len(all_chunks_with_source) - 1, int(i * step)) for i in range(max_chunks)})
@@ -1420,9 +1506,9 @@ def synthesize_multi_format_files(
     else:
         work_chunks = all_chunks_with_source
 
-    # Stage 3: Concurrent synthesis across chunks
+    # Stage 3: Concurrent synthesis across chunks (5 workers aligned with key pool)
     raw_candidates: list[dict] = []
-    with ThreadPoolExecutor(max_workers=min(4, len(work_chunks))) as pool:
+    with ThreadPoolExecutor(max_workers=min(5, len(work_chunks))) as pool:
         futures = {
             pool.submit(synthesize_chunk_to_qa_pairs, chunk, fname, user_prompt, all_identified_topics): (fname, chunk)
             for fname, chunk in work_chunks
@@ -1444,10 +1530,11 @@ def synthesize_multi_format_files(
     if missed and len(missed) > 0:
         gap_candidates = synthesize_coverage_gaps(missed, all_chunks_with_source, user_prompt)
         if gap_candidates:
+            clean_gap, _ = evaluate_and_filter_records(gap_candidates, all_identified_topics, allow_regeneration=True)
             clean_records, quality_audit = evaluate_and_filter_records(
-                clean_records + gap_candidates, 
+                clean_records + clean_gap,
                 all_identified_topics,
-                allow_regeneration=True
+                allow_regeneration=False
             )
 
     if not clean_records:

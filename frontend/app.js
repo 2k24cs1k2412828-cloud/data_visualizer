@@ -4,6 +4,8 @@
 
 let globalData = null;
 let chartInstances = {};
+let activeSessionId = null;
+let activeSourceState = { type: null, file: null, sampleName: null, csvData: null };
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -159,7 +161,9 @@ async function handleFileUpload(file) {
     });
     const result = await res.json();
     if (!res.ok) throw new Error(result.detail || "Failed to process dataset");
-    
+
+    activeSessionId = result.session_id || null;
+    activeSourceState = { type: 'file', file: file, sampleName: null, csvData: null };
     renderAppWithData(result.filename, result.data);
   } catch (err) {
     alert("Error processing CSV: " + err.message);
@@ -176,6 +180,8 @@ async function loadSample(sampleName) {
     const res = await fetch(`/api/sample/${sampleName}`);
     const result = await res.json();
     if (!res.ok) throw new Error(result.detail || "Failed to load sample");
+    activeSessionId = result.session_id || null;
+    activeSourceState = { type: 'sample', file: null, sampleName: sampleName, csvData: null };
     renderAppWithData(result.filename, result.data);
   } catch (err) {
     console.error("Error loading sample:", err);
@@ -192,14 +198,31 @@ async function onTargetChanged() {
 
   const formData = new FormData();
   formData.append('target_col', newTarget);
+  if (activeSessionId) {
+    formData.append('session_id', activeSessionId);
+  }
 
   try {
-    const res = await fetch('/api/reanalyze', {
+    let res = await fetch('/api/reanalyze', {
       method: 'POST',
       body: formData
     });
+    // Stateless serverless fallback if session expired or routed to a cold instance
+    if (res.status === 404 && activeSourceState.type) {
+      const retryData = new FormData();
+      retryData.append('target_col', newTarget);
+      if (activeSourceState.type === 'sample' && activeSourceState.sampleName) {
+        retryData.append('sample_name', activeSourceState.sampleName);
+      } else if (activeSourceState.type === 'file' && activeSourceState.file) {
+        retryData.append('file', activeSourceState.file);
+      } else if (activeSourceState.type === 'csv' && activeSourceState.csvData) {
+        retryData.append('csv_data', activeSourceState.csvData);
+      }
+      res = await fetch('/api/reanalyze', { method: 'POST', body: retryData });
+    }
     const result = await res.json();
     if (!res.ok) throw new Error(result.detail || "Reanalysis failed");
+    if (result.session_id) activeSessionId = result.session_id;
     renderAppWithData(result.filename, result.data);
   } catch (err) {
     alert("Reanalysis error: " + err.message);
@@ -1521,6 +1544,9 @@ async function executeFullSynthesis() {
 
     // Only jump directly to EDA visualizer if user explicitly checked auto-visualize
     if (autoViz && result.data) {
+      activeSessionId = result.session_id || null;
+      const csvFallback = serializeRecordsClient(result.records || [], 'csv').content;
+      activeSourceState = { type: 'csv', file: null, sampleName: null, csvData: csvFallback };
       renderAppWithData(result.filename, result.data);
     }
   } catch (err) {
@@ -1769,6 +1795,9 @@ function downloadSynthesizedCSV() {
 
 function openSynthesizedInDashboard() {
   if (!currentSynthesizedResult || !currentSynthesizedResult.data) return;
+  activeSessionId = currentSynthesizedResult.session_id || null;
+  const csvFallback = serializeRecordsClient(currentSynthesizedResult.records || [], 'csv').content;
+  activeSourceState = { type: 'csv', file: null, sampleName: null, csvData: csvFallback };
   renderAppWithData(currentSynthesizedResult.filename, currentSynthesizedResult.data);
 }
 
@@ -2108,6 +2137,8 @@ function downloadPreprocessedCSV() {
 
 function openPreprocessedInVisualizer() {
   if (!currentPreprocessedResult || !currentPreprocessedResult.eda_data) return;
+  activeSessionId = currentPreprocessedResult.session_id || null;
+  activeSourceState = { type: 'csv', file: null, sampleName: null, csvData: currentPreprocessedResult.csv_data || null };
   renderAppWithData(currentPreprocessedResult.cleaned_filename, currentPreprocessedResult.eda_data);
 }
 

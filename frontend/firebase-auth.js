@@ -295,8 +295,38 @@ function closeOnboardingModal() {
   modal.classList.add('hidden');
 }
 
+// Helper: Compress avatar images smoothly so Base64 always stays safely below Firestore's 1 MiB doc cap
+function compressAvatarToDataURL(file, maxSize = 256) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read image file."));
+    reader.onload = (evt) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Unsupported image format."));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let { width, height } = img;
+        if (width > height && width > maxSize) {
+          height = Math.round((height * maxSize) / width);
+          width = maxSize;
+        } else if (height > maxSize) {
+          width = Math.round((width * maxSize) / height);
+          height = maxSize;
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = evt.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 // Handle avatar upload / URL
-function handleAvatarFileSelected(e) {
+async function handleAvatarFileSelected(e) {
   const file = e.target.files[0];
   if (!file) return;
 
@@ -305,17 +335,17 @@ function handleAvatarFileSelected(e) {
     return;
   }
 
-  const reader = new FileReader();
-  reader.onload = function(evt) {
-    const base64Data = evt.target.result;
+  try {
+    const compressedData = await compressAvatarToDataURL(file);
     const previewImg = document.getElementById('avatarPreviewImg');
     const previewPlaceholder = document.getElementById('avatarPlaceholder');
-    previewImg.src = base64Data;
+    previewImg.src = compressedData;
     previewImg.classList.remove('hidden');
     previewPlaceholder.classList.add('hidden');
-    window._selectedAvatarBase64 = base64Data;
-  };
-  reader.readAsDataURL(file);
+    window._selectedAvatarBase64 = compressedData;
+  } catch (err) {
+    alert(err.message);
+  }
 }
 
 // Save complete profile to Firestore
@@ -575,29 +605,25 @@ async function handleFullProfileAvatarSelected(e) {
     return;
   }
 
-  const reader = new FileReader();
-  reader.onload = async function(evt) {
-    const base64Data = evt.target.result;
-    const user = auth.currentUser;
-    if (!user) return;
+  const user = auth.currentUser;
+  if (!user) return;
 
-    try {
-      await db.collection('users').doc(user.uid).update({
-        photoURL: base64Data,
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+  try {
+    const base64Data = await compressAvatarToDataURL(file);
+    await db.collection('users').doc(user.uid).update({
+      photoURL: base64Data,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
 
-      if (currentUserProfile) {
-        currentUserProfile.photoURL = base64Data;
-      }
-      updateAuthUI(currentUserProfile);
-      populateFullProfileDetails();
-    } catch (err) {
-      console.error("Failed to update avatar:", err);
-      alert("Error saving profile photo: " + err.message);
+    if (currentUserProfile) {
+      currentUserProfile.photoURL = base64Data;
     }
-  };
-  reader.readAsDataURL(file);
+    updateAuthUI(currentUserProfile);
+    populateFullProfileDetails();
+  } catch (err) {
+    console.error("Failed to update avatar:", err);
+    alert("Error saving profile photo: " + err.message);
+  }
 }
 
 // Edit Profile Avatar (Modal compatible)
@@ -688,8 +714,11 @@ async function loadUserAnalysisHistory() {
   if (modalContainer) modalContainer.innerHTML = loadingMsg;
 
   try {
-    // Query history without requiring a composite index
-    const snap = await db.collection('users').doc(user.uid).collection('history').get();
+    // Bounded single-field index query (avoids downloading unbounded history docs)
+    const snap = await db.collection('users').doc(user.uid).collection('history')
+      .orderBy('timestampMs', 'desc')
+      .limit(50)
+      .get();
 
     if (snap.empty) {
       const emptyHtml = `

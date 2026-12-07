@@ -4,7 +4,6 @@ import math
 import numpy as np
 import pandas as pd
 from typing import Dict, Any, List, Optional
-from scipy import stats
 
 def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str, Any]:
     """
@@ -43,7 +42,8 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
         else:
             sample_non_null = s.dropna().astype(str).head(30)
             is_date = False
-            if len(sample_non_null) > 0:
+            # Pre-filter with regex to avoid costly dateutil parsing on regular text/IDs
+            if len(sample_non_null) > 0 and sample_non_null.str.contains(r"\d{2,4}[-/]\d{1,2}|\d{1,2}:\d{2}", regex=True).all():
                 try:
                     pd.to_datetime(sample_non_null, errors='raise')
                     is_date = True

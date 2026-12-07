@@ -1,15 +1,21 @@
 import os
 import io
+import time
+import uuid
+import threading
+from collections import OrderedDict
 import warnings
+import anyio
 import pandas as pd
 import numpy as np
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from typing import Optional, List
 from analytics import analyze_dataset
-from ai_synthesizer import synthesize_multi_format_files, SUPPORTED_FORMATS
+from ai_synthesizer import synthesize_multi_format_files, SUPPORTED_FORMATS, get_api_keys
 from auto_preprocessor import clean_and_preprocess_dataset
 
 warnings.filterwarnings("ignore")
@@ -49,12 +55,56 @@ async def add_security_headers(request, call_next):
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     return response
 
-# Store dataset in memory for the active session
-current_session = {
-    "df": None,
-    "filename": None,
-    "last_analysis": None
-}
+# Bounded, thread-safe per-user session cache (eliminates cross-user data leaks)
+_SESSION_LOCK = threading.Lock()
+_SESSION_STORE: OrderedDict = OrderedDict()
+MAX_SESSIONS = 250
+SESSION_TTL_SEC = 1800  # 30 minutes
+
+
+def _save_session(df: pd.DataFrame, filename: str, last_analysis: Optional[dict]) -> str:
+    """Stores an isolated per-request dataset session with LRU + TTL eviction."""
+    sid = uuid.uuid4().hex
+    now = time.monotonic()
+    with _SESSION_LOCK:
+        # Evict expired sessions
+        expired = [k for k, v in _SESSION_STORE.items() if now - v["ts"] > SESSION_TTL_SEC]
+        for k in expired:
+            _SESSION_STORE.pop(k, None)
+        # Evict oldest if over capacity
+        while len(_SESSION_STORE) >= MAX_SESSIONS:
+            _SESSION_STORE.popitem(last=False)
+        _SESSION_STORE[sid] = {
+            "df": df,
+            "filename": filename,
+            "last_analysis": last_analysis,
+            "ts": now,
+        }
+    return sid
+
+
+def _get_session(session_id: Optional[str]) -> Optional[dict]:
+    """Safely fetches a dataset session by ID without cross-user contamination."""
+    if not session_id:
+        return None
+    now = time.monotonic()
+    with _SESSION_LOCK:
+        entry = _SESSION_STORE.get(session_id)
+        if not entry:
+            return None
+        if now - entry["ts"] > SESSION_TTL_SEC:
+            _SESSION_STORE.pop(session_id, None)
+            return None
+        _SESSION_STORE.move_to_end(session_id)
+        entry["ts"] = now
+        return entry
+
+
+@app.on_event("startup")
+async def _configure_threadpool():
+    # Allow higher concurrent threadpool throughput for blocking analytics & AI workers
+    limiter = anyio.to_thread.current_default_thread_limiter()
+    limiter.total_tokens = 128
 
 def generate_sample_dataset(dataset_type: str = "customer_churn") -> pd.DataFrame:
     np.random.seed(42)
@@ -135,55 +185,162 @@ def generate_sample_dataset(dataset_type: str = "customer_churn") -> pd.DataFram
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "NexusEDA Engine"}
+    return {
+        "status": "ok",
+        "service": "NexusEDA Engine",
+        "active_sessions": len(_SESSION_STORE),
+        "configured_keys": len(get_api_keys()),
+    }
+
+
+def _process_csv_upload(contents: bytes, filename: str, target_col: Optional[str]) -> dict:
+    try:
+        df = pd.read_csv(io.BytesIO(contents))
+    except Exception:
+        try:
+            df = pd.read_csv(io.BytesIO(contents), sep=None, engine="python")
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Could not parse CSV: {str(e)}")
+
+    if df.empty:
+        raise HTTPException(status_code=400, detail="The uploaded CSV file is empty.")
+
+    analysis = analyze_dataset(df, target_col=target_col)
+    sid = _save_session(df, filename, analysis)
+    return {
+        "success": True,
+        "session_id": sid,
+        "filename": filename,
+        "data": analysis,
+    }
+
 
 @app.post("/api/upload")
 async def upload_csv(file: UploadFile = File(...), target_col: Optional[str] = Form(None)):
     try:
         contents = await file.read()
-        try:
-            df = pd.read_csv(io.BytesIO(contents))
-        except Exception:
-            # Fallback with different encoding or separator
-            try:
-                df = pd.read_csv(io.BytesIO(contents), sep=None, engine='python')
-            except Exception as e:
-                raise HTTPException(status_code=400, detail=f"Could not parse CSV: {str(e)}")
-
-        if df.empty:
-            raise HTTPException(status_code=400, detail="The uploaded CSV file is empty.")
-
-        analysis = analyze_dataset(df, target_col=target_col)
-        current_session["df"] = df
-        current_session["filename"] = file.filename
-        current_session["last_analysis"] = analysis
-
-        return {
-            "success": True,
-            "filename": file.filename,
-            "data": analysis
-        }
+        if not contents:
+            raise HTTPException(status_code=400, detail="Uploaded CSV file is empty.")
+        return await run_in_threadpool(_process_csv_upload, contents, file.filename, target_col)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/api/reanalyze")
-def reanalyze(target_col: str = Form(...)):
-    if current_session["df"] is None:
-        raise HTTPException(status_code=400, detail="No active dataset. Please upload a file first.")
-    
-    df = current_session["df"]
+
+def _process_reanalyze(
+    target_col: str,
+    session_id: Optional[str],
+    sample_name: Optional[str],
+    csv_bytes: Optional[bytes],
+    fallback_filename: Optional[str],
+) -> dict:
+    sess = _get_session(session_id)
+    if sess is not None:
+        df = sess["df"]
+        fname = sess["filename"]
+        sid = session_id
+    elif sample_name in ("customer_churn", "housing_prices"):
+        df = generate_sample_dataset(sample_name)
+        fname = f"sample_{sample_name}.csv"
+        sid = _save_session(df, fname, None)
+    elif csv_bytes:
+        try:
+            df = pd.read_csv(io.BytesIO(csv_bytes))
+        except Exception:
+            df = pd.read_csv(io.BytesIO(csv_bytes), sep=None, engine="python")
+        fname = fallback_filename or "dataset.csv"
+        sid = _save_session(df, fname, None)
+    else:
+        raise HTTPException(
+            status_code=404,
+            detail="Active session not found or expired. Please re-upload or select a dataset."
+        )
+
     analysis = analyze_dataset(df, target_col=target_col)
-    current_session["last_analysis"] = analysis
+    with _SESSION_LOCK:
+        if sid in _SESSION_STORE:
+            _SESSION_STORE[sid]["last_analysis"] = analysis
     return {
         "success": True,
-        "filename": current_session["filename"],
-        "data": analysis
+        "session_id": sid,
+        "filename": fname,
+        "data": analysis,
     }
+
+
+@app.post("/api/reanalyze")
+async def reanalyze(
+    target_col: str = Form(...),
+    session_id: Optional[str] = Form(None),
+    sample_name: Optional[str] = Form(None),
+    file: Optional[UploadFile] = File(None),
+    csv_data: Optional[str] = Form(None),
+):
+    try:
+        csv_bytes = None
+        fallback_fname = None
+        if file is not None:
+            csv_bytes = await file.read()
+            fallback_fname = file.filename
+        elif csv_data:
+            csv_bytes = csv_data.encode("utf-8")
+        return await run_in_threadpool(
+            _process_reanalyze, target_col, session_id, sample_name, csv_bytes, fallback_fname
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.get("/api/synthesizer-formats")
 def get_synthesizer_formats():
     """Returns available output formats and metadata."""
     return {"formats": SUPPORTED_FORMATS}
+
+
+def _process_synthesis(files_data: list, prompt: str, target_format: str) -> dict:
+    res = synthesize_multi_format_files(
+        files_data,
+        user_prompt=prompt,
+        target_format=target_format,
+    )
+
+    df_tabular = res.get("tabular_df")
+    if df_tabular is None or df_tabular.empty:
+        raise HTTPException(status_code=400, detail="Synthesized dataset contains no records.")
+
+    analysis = None
+    sid = None
+    try:
+        analysis = analyze_dataset(df_tabular)
+        sid = _save_session(df_tabular, res["filename"], analysis)
+    except Exception as viz_err:
+        print(f"[Visualizer] Secondary analysis note: {viz_err}")
+
+    return {
+        "success": True,
+        "session_id": sid,
+        "filename": res["filename"],
+        "format": res["format"],
+        "format_name": res["format_name"],
+        "is_auto_selected": res.get("is_auto_selected", False),
+        "inferred_format": res.get("inferred_format"),
+        "file_count": len(files_data),
+        "record_count": res["record_count"],
+        "content_str": res["content_str"],
+        "mime_type": res["mime_type"],
+        "records": res.get("records", []),
+        "records_preview": res["records_preview"],
+        "sources": res.get("sources", []),
+        "quality_audit": res.get("quality_audit", {}),
+        "available_formats": res["available_formats"],
+        "shape": {"rows": int(len(df_tabular)), "columns": int(len(df_tabular.columns))},
+        "columns": list(df_tabular.columns),
+        "data": analysis,
+    }
+
 
 @app.post("/api/synthesize")
 async def synthesize_file(
@@ -212,50 +369,64 @@ async def synthesize_file(
         if not files_data:
             raise HTTPException(status_code=400, detail="All uploaded files are empty.")
 
-        # Run intelligent multi-format synthesizer
-        res = synthesize_multi_format_files(
-            files_data, 
-            user_prompt=prompt or "", 
-            target_format=target_format or "auto"
+        return await run_in_threadpool(
+            _process_synthesis, files_data, prompt or "", target_format or "auto"
         )
-
-        df_tabular = res.get("tabular_df")
-        if df_tabular is None or df_tabular.empty:
-            raise HTTPException(status_code=400, detail="Synthesized dataset contains no records.")
-
-        # Pre-compute lightweight EDA payload so "Open in EDA Dashboard" always works immediately
-        analysis = None
-        if not df_tabular.empty:
-            try:
-                analysis = analyze_dataset(df_tabular)
-                current_session["df"] = df_tabular
-                current_session["filename"] = res["filename"]
-                current_session["last_analysis"] = analysis
-            except Exception as viz_err:
-                print(f"[Visualizer] Secondary analysis note: {viz_err}")
-
-        return {
-            "success": True,
-            "filename": res["filename"],
-            "format": res["format"],
-            "format_name": res["format_name"],
-            "is_auto_selected": res.get("is_auto_selected", False),
-            "inferred_format": res.get("inferred_format"),
-            "file_count": len(files_data),
-            "record_count": res["record_count"],
-            "content_str": res["content_str"],
-            "mime_type": res["mime_type"],
-            "records": res.get("records", []),
-            "records_preview": res["records_preview"],
-            "sources": res.get("sources", []),
-            "quality_audit": res.get("quality_audit", {}),
-            "available_formats": res["available_formats"],
-            "shape": {"rows": int(len(df_tabular)), "columns": int(len(df_tabular.columns))},
-            "columns": list(df_tabular.columns),
-            "data": analysis
-        }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Synthesis failed: {str(e)}")
+
+
+def _process_preprocess(
+    content: Optional[bytes],
+    fname: Optional[str],
+    use_sample: Optional[str],
+    target_col: Optional[str],
+) -> dict:
+    if use_sample:
+        df = generate_sample_dataset(use_sample)
+        resolved_fname = f"sample_{use_sample}.csv"
+    elif content is not None:
+        if not content:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+        try:
+            df = pd.read_csv(io.BytesIO(content))
+        except Exception:
+            df = pd.read_csv(io.BytesIO(content), sep=None, engine="python")
+        resolved_fname = fname or "dataset.csv"
+    else:
+        raise HTTPException(status_code=400, detail="Please upload a CSV or select a demo dataset.")
+
+    if df.empty:
+        raise HTTPException(status_code=400, detail="The dataset contains no records.")
+
+    result = clean_and_preprocess_dataset(df, target_col=target_col)
+    cleaned_df = result["cleaned_df"]
+    csv_buffer = io.StringIO()
+    cleaned_df.to_csv(csv_buffer, index=False)
+    clean_csv_string = csv_buffer.getvalue()
+    clean_fname = f"model_ready_{os.path.splitext(resolved_fname)[0]}.csv"
+
+    cleaned_analysis = analyze_dataset(cleaned_df, target_col=result["target_col"])
+    sid = _save_session(cleaned_df, clean_fname, cleaned_analysis)
+
+    return {
+        "success": True,
+        "session_id": sid,
+        "original_filename": resolved_fname,
+        "cleaned_filename": clean_fname,
+        "csv_data": clean_csv_string,
+        "target_col": result["target_col"],
+        "ml_task": result["ml_task"],
+        "task_detail": result["task_detail"],
+        "audit_before": result["audit_before"],
+        "audit_after": result["audit_after"],
+        "actions_taken": result["actions_taken"],
+        "ml_recommendations": result["ml_recommendations"],
+        "eda_data": cleaned_analysis,
+    }
+
 
 @app.post("/api/preprocess")
 async def preprocess_dataset_endpoint(
@@ -269,70 +440,32 @@ async def preprocess_dataset_endpoint(
     drops leakage/ID columns, and recommends optimal Machine Learning models.
     """
     try:
-        if use_sample:
-            df = generate_sample_dataset(use_sample)
-            fname = f"sample_{use_sample}.csv"
-        elif file:
+        content = None
+        fname = None
+        if not use_sample and file is not None:
             content = await file.read()
-            if not content:
-                raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-            try:
-                df = pd.read_csv(io.BytesIO(content))
-            except Exception:
-                df = pd.read_csv(io.BytesIO(content), sep=None, engine='python')
             fname = file.filename
-        else:
-            raise HTTPException(status_code=400, detail="Please upload a CSV or select a demo dataset.")
-
-        if df.empty:
-            raise HTTPException(status_code=400, detail="The dataset contains no records.")
-
-        # Run Auto-Preprocessing & ML Advisor
-        result = clean_and_preprocess_dataset(df, target_col=target_col)
-
-        cleaned_df = result["cleaned_df"]
-        csv_buffer = io.StringIO()
-        cleaned_df.to_csv(csv_buffer, index=False)
-        clean_csv_string = csv_buffer.getvalue()
-
-        clean_fname = f"model_ready_{os.path.splitext(fname)[0]}.csv"
-
-        # Also run QUBRIX EDA on the newly cleaned dataset
-        cleaned_analysis = analyze_dataset(cleaned_df, target_col=result["target_col"])
-        current_session["df"] = cleaned_df
-        current_session["filename"] = clean_fname
-        current_session["last_analysis"] = cleaned_analysis
-
-        return {
-            "success": True,
-            "original_filename": fname,
-            "cleaned_filename": clean_fname,
-            "csv_data": clean_csv_string,
-            "target_col": result["target_col"],
-            "ml_task": result["ml_task"],
-            "task_detail": result["task_detail"],
-            "audit_before": result["audit_before"],
-            "audit_after": result["audit_after"],
-            "actions_taken": result["actions_taken"],
-            "ml_recommendations": result["ml_recommendations"],
-            "eda_data": cleaned_analysis
-        }
+        return await run_in_threadpool(_process_preprocess, content, fname, use_sample, target_col)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Preprocessing failed: {str(e)}")
 
+
 @app.get("/api/sample/{sample_name}")
 def load_sample(sample_name: str):
+    if sample_name not in ("customer_churn", "housing_prices"):
+        raise HTTPException(status_code=404, detail=f"Unknown sample dataset: {sample_name}")
     df = generate_sample_dataset(sample_name)
     fname = f"sample_{sample_name}.csv"
     target = "Churn" if sample_name == "customer_churn" else "SalePrice"
     analysis = analyze_dataset(df, target_col=target)
-    current_session["df"] = df
-    current_session["filename"] = fname
-    current_session["last_analysis"] = analysis
+    sid = _save_session(df, fname, analysis)
     return {
         "success": True,
+        "session_id": sid,
         "filename": fname,
-        "data": analysis
+        "data": analysis,
     }
 
 # Mount static files
