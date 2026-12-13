@@ -44,7 +44,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://datavisualizer-seven.vercel.app",
+        "https://qubrix-sigma.vercel.app",
         "https://data-visualizer-fa0w.onrender.com",
         "http://localhost:8501",
         "http://127.0.0.1:8501",

@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://datavisualizer-seven.vercel.app/sitemap.xml
+Sitemap: https://qubrix-sigma.vercel.app/sitemap.xml
