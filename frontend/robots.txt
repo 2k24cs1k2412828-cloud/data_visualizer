@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /api/
 
 Sitemap: https://datavisualizer-seven.vercel.app/sitemap.xml

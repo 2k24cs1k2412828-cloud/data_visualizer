@@ -121,9 +121,9 @@ function dismissSplashScreen() {
 
 const LANDING_SPECS = {
   audit: {
-    endpoint: 'POST /api/upload',
-    status: '200 OK · Verified',
-    footnote: 'Deterministic NumPy/Pandas Profiler',
+    endpoint: 'Automated EDA Engine',
+    status: 'CSV · Up to 45 MB',
+    footnote: 'NumPy & Pandas statistical profiling with 10 charts',
     code: `{
   "cleanliness_score": 96,
   "shape": { "rows": 353, "columns": 10 },
@@ -137,9 +137,9 @@ const LANDING_SPECS = {
 }`
   },
   synth: {
-    endpoint: 'POST /api/synthesize',
-    status: '200 OK · Score 98/100',
-    footnote: '5-Stage Critic Filter & Topic Coverage',
+    endpoint: 'Multi-Format Corpus Engine',
+    status: 'PDF, DOCX, XLSX, CSV, TXT',
+    footnote: 'OCR repair, topic coverage mapping & critic filter',
     code: `{
   "instruction": "Why use Tukey IQR winsorization?",
   "output": "Capping extreme tails at Q1-1.5*IQR preserves sample size while preventing outliers from distorting linear weights.",
@@ -151,9 +151,9 @@ const LANDING_SPECS = {
 }`
   },
   prep: {
-    endpoint: 'POST /api/preprocess',
-    status: '200 OK · Model-Ready',
-    footnote: 'Automated Imputation, Capping & Advisor',
+    endpoint: 'ML Data Preprocessor',
+    status: 'Deterministic Pipeline',
+    footnote: 'Null imputation, outlier capping & model selection',
     code: `{
   "audit_before": { "health_score": 68, "nulls": 36 },
   "audit_after": { "health_score": 100, "nulls": 0 },
@@ -184,8 +184,8 @@ function switchLandingSpec(key) {
     if (!btn) return;
     const isMatch = (suffix === 'Audit' && key === 'audit') || (suffix === 'Synth' && key === 'synth') || (suffix === 'Prep' && key === 'prep');
     btn.className = isMatch
-      ? 'px-2 py-0.5 rounded bg-white text-[#0c0d0f] font-semibold transition'
-      : 'px-2 py-0.5 rounded text-gray-400 hover:text-white transition';
+      ? 'pb-2 text-xs font-semibold text-[#111214] border-b-2 border-[#111214] transition whitespace-nowrap'
+      : 'pb-2 text-xs font-medium text-[#52565e] hover:text-[#111214] border-b-2 border-transparent transition whitespace-nowrap';
   });
 }
 
@@ -768,7 +768,7 @@ function renderPart1Investigations(data) {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td class="font-medium text-gray-900">${escapeHtml(col)}</td>
-      <td><span class="text-xs text-gray-700 bg-gray-100 px-2 py-0.5 rounded">${escapeHtml(t)}</span></td>
+      <td><span class="text-xs font-medium text-gray-700">${escapeHtml(t)}</span></td>
       <td class="text-gray-600">${escapeHtml(prep)}</td>
       <td class="text-gray-600">${escapeHtml(compat)}</td>
     `;
@@ -1813,25 +1813,25 @@ async function executeFullSynthesis() {
         const instLenEl = document.getElementById('synthMetricInstLen') || document.getElementById('synthAvgInstLen');
         if (instLenEl) instLenEl.textContent = `Avg prompt: ~${audit.avg_instruction_tokens || 16} words`;
 
-        // Render difficulty mix pills
+        // Render difficulty mix quietly
         const diffContainer = document.getElementById('synthDifficultyPills');
         if (diffContainer && audit.difficulty_breakdown) {
           const db = audit.difficulty_breakdown;
           diffContainer.innerHTML = `
-            <span class="font-bold text-gray-500 uppercase text-[10px] mr-1">Difficulty Mix:</span>
-            <span class="px-2 py-0.5 rounded border border-gray-200 bg-gray-50 text-gray-800 font-medium text-[10px]">Basic: <b>${db.Basic || 0}</b></span>
-            <span class="px-2 py-0.5 rounded border border-gray-200 bg-gray-50 text-gray-800 font-medium text-[10px]">Intermediate: <b>${db.Intermediate || 0}</b></span>
-            <span class="px-2 py-0.5 rounded border border-gray-200 bg-gray-50 text-gray-800 font-medium text-[10px]">Advanced: <b>${db.Advanced || 0}</b></span>
+            <span class="font-semibold text-gray-500 uppercase text-[10px] mr-1">Difficulty Mix:</span>
+            <span class="text-gray-700 text-[11px]">Basic <b>${db.Basic || 0}</b></span>
+            <span class="text-gray-300">·</span>
+            <span class="text-gray-700 text-[11px]">Intermediate <b>${db.Intermediate || 0}</b></span>
+            <span class="text-gray-300">·</span>
+            <span class="text-gray-700 text-[11px]">Advanced <b>${db.Advanced || 0}</b></span>
           `;
         }
 
-        // Render topic coverage tags
+        // Render topic coverage quietly
         const topicContainer = document.getElementById('synthTopicPills');
         if (topicContainer && audit.topics_covered && audit.topics_covered.length > 0) {
-          topicContainer.innerHTML = `<span class="font-bold text-gray-400 uppercase text-[10px] mr-1">Topics Covered:</span>` +
-            audit.topics_covered.slice(0, 10).map(t =>
-              `<span class="px-2 py-0.5 rounded bg-gray-100 text-gray-700 border border-gray-200 text-[10px]">${escapeHtml(t)}</span>`
-            ).join('');
+          topicContainer.innerHTML = `<span class="font-semibold text-gray-500 uppercase text-[10px] mr-1">Topics Covered:</span>` +
+            `<span class="text-[11px] text-gray-700">${audit.topics_covered.slice(0, 10).map(t => escapeHtml(t)).join(', ')}</span>`;
         }
 
         qualityCard.classList.remove('hidden');

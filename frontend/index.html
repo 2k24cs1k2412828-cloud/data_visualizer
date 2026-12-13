@@ -4,54 +4,126 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   
-  <!-- SEO Primary Meta Tags -->
-  <title>QUBRIX — Automated Exploratory Data Analysis & Pre-Modeling Audit Platform</title>
-  <meta name="title" content="QUBRIX — Automated Exploratory Data Analysis & Pre-Modeling Audit Platform">
-  <meta name="description" content="QUBRIX is a high-performance exploratory data analysis (EDA) platform. Instantly run 10 pre-modeling audits and generate 10 statistical visualizations across distributions, outliers, cardinality, and data quality.">
-  <meta name="keywords" content="exploratory data analysis, automated EDA, data visualizer, machine learning preprocessing, data quality score, statistical visualizations, correlation heatmap, QUBRIX">
-  <meta name="author" content="QUBRIX Analytics">
-  <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://datavisualizer-seven.vercel.app">
+  <!-- Primary SEO Meta Tags -->
+  <title>QUBRIX — Automated EDA, ML Data Cleaning &amp; Dataset Synthesizer</title>
+  <meta name="title" content="QUBRIX — Automated EDA, ML Data Cleaning &amp; Dataset Synthesizer">
+  <meta name="description" content="Profile CSV datasets with 10 statistical audits and 10 interactive charts, normalize tabular data for machine learning, and curate fine-tuning datasets in JSONL, ChatML, ShareGPT, Alpaca, and RAG formats.">
+  <meta name="keywords" content="automated exploratory data analysis, EDA tool, CSV data profiler, machine learning data cleaning, Tukey IQR outlier capping, dataset synthesizer, JSONL fine tuning dataset generator, ShareGPT converter, RAG dataset builder, QUBRIX">
+  <meta name="author" content="QUBRIX">
+  <meta name="application-name" content="QUBRIX">
+  <meta name="theme-color" content="#111214">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="googlebot" content="index, follow">
+  <link rel="canonical" href="https://datavisualizer-seven.vercel.app/">
+  <link rel="manifest" href="site.webmanifest">
 
-  <!-- Open Graph / Facebook -->
+  <!-- Open Graph -->
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://datavisualizer-seven.vercel.app">
-  <meta property="og:title" content="QUBRIX — Automated Exploratory Data Analysis & Pre-Modeling Audit">
-  <meta property="og:description" content="Upload any CSV to automatically audit dataset quality, detect outliers, investigate distributions, and generate 10 interactive statistical plots.">
+  <meta property="og:site_name" content="QUBRIX">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://datavisualizer-seven.vercel.app/">
+  <meta property="og:title" content="QUBRIX — Automated EDA, ML Data Cleaning &amp; Dataset Synthesizer">
+  <meta property="og:description" content="Run 10 statistical health checks and 10 interactive plots on CSVs, prepare model-ready ML tables, and synthesize clean JSONL, ChatML, ShareGPT, and RAG corpora.">
   <meta property="og:image" content="https://datavisualizer-seven.vercel.app/qubrix_brand.png">
+  <meta property="og:image:alt" content="QUBRIX Data Profiling, Preprocessing and Dataset Synthesis Platform">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
 
   <!-- Twitter Card -->
-  <meta property="twitter:card" content="summary_large_image">
-  <meta property="twitter:url" content="https://datavisualizer-seven.vercel.app">
-  <meta property="twitter:title" content="QUBRIX — Automated Exploratory Data Analysis">
-  <meta property="twitter:description" content="Upload any CSV to automatically audit dataset quality, detect outliers, investigate distributions, and generate 10 interactive statistical plots.">
-  <meta property="twitter:image" content="https://datavisualizer-seven.vercel.app/qubrix_brand.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://datavisualizer-seven.vercel.app/">
+  <meta name="twitter:title" content="QUBRIX — Automated EDA, ML Data Cleaning &amp; Dataset Synthesizer">
+  <meta name="twitter:description" content="Automated CSV profiling, machine learning data preprocessing, and multi-format training corpus curation.">
+  <meta name="twitter:image" content="https://datavisualizer-seven.vercel.app/qubrix_brand.png">
+  <meta name="twitter:image:alt" content="QUBRIX Platform Preview">
 
   <!-- Favicon and Brand Icons -->
   <link rel="icon" type="image/png" href="qubrix_icon.png">
   <link rel="apple-touch-icon" href="qubrix_icon.png">
 
-  <!-- Schema.org Structured Data (JSON-LD) -->
+  <!-- Schema.org Structured Data (JSON-LD Graph) -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "QUBRIX",
-    "url": "https://datavisualizer-seven.vercel.app",
-    "description": "Automated Exploratory Data Analysis (EDA) and Pre-Modeling Audit Platform providing 10 automated investigations and 10 interactive statistical visualizations.",
-    "applicationCategory": "BusinessApplication",
-    "operatingSystem": "All",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    },
-    "featureList": [
-      "10 Pre-Modeling Audits",
-      "10 Statistical Visualizations",
-      "Target Leakage & Outlier Detection",
-      "Missing Values Matrix",
-      "Data Quality Scoring"
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://datavisualizer-seven.vercel.app/#organization",
+        "name": "QUBRIX",
+        "url": "https://datavisualizer-seven.vercel.app/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://datavisualizer-seven.vercel.app/qubrix_icon.png"
+        }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://datavisualizer-seven.vercel.app/#website",
+        "url": "https://datavisualizer-seven.vercel.app/",
+        "name": "QUBRIX",
+        "description": "Automated exploratory data analysis, ML preprocessing, and multi-format dataset synthesis platform.",
+        "publisher": { "@id": "https://datavisualizer-seven.vercel.app/#organization" }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://datavisualizer-seven.vercel.app/#app",
+        "name": "QUBRIX",
+        "url": "https://datavisualizer-seven.vercel.app/",
+        "description": "Upload CSV datasets up to 45 MB for automated EDA investigations and charts, prepare tabular features for ML modeling, and convert PDFs, DOCX, Excel, JSON, and text into clean JSONL, ChatML, ShareGPT, Alpaca, and RAG training datasets.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "featureList": [
+          "10 Statistical Pre-Modeling Audits",
+          "10 Interactive Exploratory Visualizations",
+          "Automated Duplicate Removal and Missing Value Imputation",
+          "Tukey 1.5x IQR Outlier Capping and Leakage Checks",
+          "Multi-Format Dataset Synthesis (JSONL, ChatML, ShareGPT, Alpaca, RAG Markdown, RAG JSON, CSV)"
+        ],
+        "publisher": { "@id": "https://datavisualizer-seven.vercel.app/#organization" }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://datavisualizer-seven.vercel.app/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What file formats does QUBRIX support for profiling and dataset synthesis?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The Automated EDA Profiler and ML Preprocessor accept CSV files up to 45 MB. The Dataset Synthesizer accepts batches of up to 10 PDF, DOCX, XLSX, XLS, JSON, CSV, TSV, TXT, LOG, and Markdown files."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which export formats are supported for model fine-tuning and RAG?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "You can export curated datasets in Instruction JSONL, ChatML Messages JSONL, ShareGPT JSON, Alpaca JSON, Prompt-Completion JSONL, RAG Markdown, RAG Chunked JSON, and Clean CSV."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does the ML Preprocessor clean messy tabular data?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "It removes exact duplicate rows, strips whitespace casing drift, drops zero-variance and pure identifier columns, imputes numeric nulls with median and categorical nulls with mode, and caps extreme outliers to 1.5x IQR Tukey bounds."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How are uploaded datasets isolated across accounts?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Compute and synthesis endpoints verify signed Firebase authentication tokens on every request and isolate temporary session DataFrames by user UID inside a memory-bounded TTL cache."
+            }
+          }
+        ]
+      }
     ]
   }
   </script>
@@ -74,30 +146,28 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=5.3">
+  <link rel="stylesheet" href="style.css?v=6.0">
 </head>
-<body class="bg-[#f7f7f5] text-[#0c0d0f] min-h-screen antialiased flex flex-col font-sans overflow-x-hidden">
+<body class="bg-[#fafaf8] text-[#111214] min-h-screen antialiased flex flex-col font-sans overflow-x-hidden">
 
-  <!-- LAUNCH SPLASH CURTAIN (Smoothly transitions into Landing Experience) -->
+  <!-- LAUNCH SPLASH CURTAIN -->
   <div id="splashScreen" onclick="__quickDismissSplash()" aria-label="QUBRIX Loading Splash" class="cursor-pointer select-none px-6">
-    <div class="flex flex-col items-center space-y-5 max-w-sm text-center">
+    <div class="flex flex-col items-center space-y-5 max-w-xs text-center">
       <div class="flex items-center space-x-3">
-        <div class="w-10 h-10 rounded-md bg-white flex items-center justify-center p-1.5 border border-white/20">
+        <div class="w-9 h-9 rounded-md bg-white flex items-center justify-center p-1.5 border border-white/20">
           <img src="qubrix_icon.png" alt="QUBRIX" class="w-full h-full object-contain">
         </div>
         <div class="text-left">
-          <div class="text-xl font-extrabold tracking-tight text-white leading-none">QUBRIX</div>
-          <div class="text-[10px] font-mono tracking-[0.2em] text-gray-400 uppercase mt-1">Data Systems Lab</div>
+          <div class="text-lg font-bold tracking-tight text-white leading-none">QUBRIX</div>
+          <div class="text-[11px] text-gray-400 mt-1">Data Engineering Workspace</div>
         </div>
       </div>
       <div class="splash-progress-track">
         <div class="splash-progress-fill"></div>
       </div>
-      <div class="flex items-center space-x-3 text-[11px] font-mono text-gray-400">
-        <span>INITIALIZING PROFILER & SYNTHESIS PIPELINE</span>
-        <span class="text-gray-600">|</span>
-        <span class="text-gray-300 underline underline-offset-4">Enter</span>
-      </div>
+      <button type="button" onclick="__quickDismissSplash()" class="text-[11px] text-gray-400 hover:text-white transition">
+        Skip
+      </button>
     </div>
   </div>
   <script>
@@ -213,79 +283,64 @@
   <main class="flex-1 w-full">
 
     <!-- ========================================================= -->
-    <!-- 0. PRE-DASHBOARD LANDING PAGE (ADAPTION-INSPIRED LAUNCH)  -->
+    <!-- 0. PRE-DASHBOARD LANDING PAGE                              -->
     <!-- ========================================================= -->
     <section id="landingView" class="w-full">
 
-      <!-- Hero Band with Subtle Blueprint Grid -->
-      <div class="blueprint-grid border-b border-[#e4e4e0]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+      <!-- Clean Editorial Hero -->
+      <div class="bg-[#fafaf8] border-b border-[#e5e4df]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-24">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
 
             <!-- Left Editorial Column -->
             <div class="lg:col-span-7 space-y-6">
-              <div class="inline-flex items-center space-x-2 px-2.5 py-1 rounded border border-[#d6d6d0] bg-white text-[11px] font-mono text-[#374151]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#0f4c81]"></span>
-                <span>00 // DATA ENGINEERING &amp; CURATION ENGINE</span>
-              </div>
-
-              <h1 class="text-3xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-[-0.03em] text-[#0c0d0f] leading-[1.08]">
-                Raw data in. Verified intelligence and training corpora out.
+              <h1 class="text-3xl sm:text-5xl lg:text-[3.25rem] font-bold tracking-[-0.03em] text-[#111214] leading-[1.09]">
+                Statistical profiling, data cleaning, and training corpora in one workspace.
               </h1>
 
-              <p class="text-sm sm:text-base text-[#52555e] leading-relaxed max-w-2xl">
-                QUBRIX unifies automated exploratory data analysis, statistical pre-modeling hygiene, and multi-format instruction dataset synthesis in one deterministic engineering pipeline.
+              <p class="text-sm sm:text-base text-[#52565e] leading-relaxed max-w-2xl">
+                Upload raw CSV files for 10 pre-modeling checks and interactive charts, clean tabular tables for supervised learning, or convert PDFs and documents into structured JSONL, ChatML, ShareGPT, and RAG datasets.
               </p>
 
               <!-- Primary Actions -->
-              <div class="flex flex-wrap items-center gap-3 pt-1">
-                <button type="button" onclick="enterWorkspace()" class="px-5 py-2.5 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold tracking-tight inline-flex items-center space-x-2 transition">
+              <div class="flex flex-wrap items-center gap-3 pt-2">
+                <button type="button" onclick="enterWorkspace()" class="px-5 py-2.5 rounded bg-[#111214] hover:bg-black text-white text-xs font-semibold tracking-tight inline-flex items-center space-x-2 transition">
                   <span>Open Workspace Hub</span>
                   <i data-lucide="arrow-right" class="w-4 h-4"></i>
                 </button>
-                <button type="button" onclick="launchSampleAuditDemo('customer_churn')" class="px-4 py-2.5 rounded border border-[#cfcfc8] bg-white hover:bg-gray-50 text-[#0c0d0f] text-xs font-semibold inline-flex items-center space-x-2 transition">
-                  <i data-lucide="play" class="w-3.5 h-3.5 text-[#0f4c81]"></i>
+                <button type="button" onclick="launchSampleAuditDemo('customer_churn')" class="px-4 py-2.5 rounded border border-[#d4d3cd] bg-white hover:bg-gray-50 text-[#111214] text-xs font-semibold inline-flex items-center space-x-2 transition">
+                  <i data-lucide="play" class="w-3.5 h-3.5 text-[#134b7a]"></i>
                   <span>Run Sample Audit</span>
                 </button>
-                <a href="#landingArchitecture" class="px-3.5 py-2.5 text-xs font-mono text-[#52555e] hover:text-[#0c0d0f] underline underline-offset-4 transition">
-                  Inspect Pipeline →
+                <a href="#landingArchitecture" class="px-3 py-2.5 text-xs font-medium text-[#52565e] hover:text-[#111214] transition">
+                  How it works
                 </a>
               </div>
 
-              <!-- Engineering Trust Line -->
-              <div class="pt-4 border-t border-[#e4e4e0] flex flex-wrap items-center gap-x-6 gap-y-2 text-[11px] font-mono text-[#52555e]">
-                <span>10-POINT STATISTICAL AUDIT</span>
-                <span>·</span>
-                <span>95+ CRITIC QUALITY GATE</span>
-                <span>·</span>
-                <span>8 TRAINING &amp; RAG FORMATS</span>
-                <span>·</span>
-                <span>ISOLATED USER SESSIONS</span>
-              </div>
+              <!-- Quiet Editorial Metadata Summary -->
+              <p class="pt-4 border-t border-[#e5e4df] text-xs text-[#52565e]">
+                Supports CSV, PDF, DOCX, Excel, JSON, and plain text with per-user isolated sessions.
+              </p>
             </div>
 
-            <!-- Right Interactive System Spec Console -->
+            <!-- Right Editorial Specification & Schema Preview -->
             <div class="lg:col-span-5">
-              <div class="rounded-md border border-[#1f242c] bg-[#0b0d10] text-gray-100 shadow-lg overflow-hidden">
-                <!-- Console Title Bar + Switchable Spec Tabs -->
-                <div class="px-4 py-2.5 border-b border-[#1f242c] bg-[#11141a] flex items-center justify-between gap-2">
-                  <div class="flex items-center space-x-1.5 text-[10px] font-mono text-gray-400">
-                    <span class="w-2 h-2 rounded-full bg-gray-600"></span>
-                    <span>QUBRIX_SPEC_PREVIEW</span>
-                  </div>
-                  <div class="flex items-center space-x-1 text-[10px] font-mono">
-                    <button type="button" id="specTabAudit" onclick="switchLandingSpec('audit')" class="px-2 py-0.5 rounded bg-white text-[#0c0d0f] font-semibold transition">01 EDA</button>
-                    <button type="button" id="specTabSynth" onclick="switchLandingSpec('synth')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">02 Synth</button>
-                    <button type="button" id="specTabPrep" onclick="switchLandingSpec('prep')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">03 Prep</button>
+              <div class="rounded-md border border-[#e5e4df] bg-white shadow-xs overflow-hidden">
+                <!-- Underlined Text Tabs -->
+                <div class="px-5 pt-3.5 border-b border-[#ecebe6] flex items-center justify-between gap-4">
+                  <div class="flex items-center space-x-5">
+                    <button type="button" id="specTabAudit" onclick="switchLandingSpec('audit')" class="pb-2 text-xs font-semibold text-[#111214] border-b-2 border-[#111214] transition whitespace-nowrap">Exploratory Audit</button>
+                    <button type="button" id="specTabSynth" onclick="switchLandingSpec('synth')" class="pb-2 text-xs font-medium text-[#52565e] hover:text-[#111214] border-b-2 border-transparent transition whitespace-nowrap">Corpus Synthesis</button>
+                    <button type="button" id="specTabPrep" onclick="switchLandingSpec('prep')" class="pb-2 text-xs font-medium text-[#52565e] hover:text-[#111214] border-b-2 border-transparent transition whitespace-nowrap">ML Preparation</button>
                   </div>
                 </div>
-                <!-- Console Body -->
-                <div class="p-4 sm:p-5 space-y-3">
-                  <div class="flex items-center justify-between text-[11px] font-mono text-gray-400">
-                    <span id="landingSpecEndpoint">POST /api/upload</span>
-                    <span id="landingSpecStatus" class="text-gray-300">200 OK · 121ms</span>
+                <!-- Clean Schema Preview Body -->
+                <div class="p-5 space-y-3">
+                  <div class="flex items-center justify-between text-[11px] text-[#52565e]">
+                    <span id="landingSpecEndpoint" class="font-semibold text-[#111214]">Automated EDA Engine</span>
+                    <span id="landingSpecStatus" class="font-mono text-[#52565e]">CSV · Up to 45 MB</span>
                   </div>
-                  <pre id="landingSpecCode" class="text-[11px] font-mono leading-relaxed text-gray-200 overflow-x-auto whitespace-pre-wrap">{
+                  <pre id="landingSpecCode" class="p-4 rounded bg-[#fafaf8] border border-[#ecebe6] text-[11px] font-mono leading-relaxed text-[#22252a] overflow-x-auto whitespace-pre-wrap">{
   "cleanliness_score": 96,
   "shape": { "rows": 353, "columns": 10 },
   "outliers": { "method": "Tukey 1.5xIQR", "flagged": 4 },
@@ -296,9 +351,9 @@
     "Pairwise Scatter & Boxplots"
   ]
 }</pre>
-                  <div class="pt-3 border-t border-[#1f242c] flex items-center justify-between text-[11px] font-mono text-gray-400">
-                    <span id="landingSpecFootnote">Deterministic NumPy/Pandas Profiler</span>
-                    <button type="button" onclick="enterWorkspace()" class="text-white hover:underline">Launch →</button>
+                  <div class="pt-2 flex items-center justify-between text-xs text-[#52565e]">
+                    <span id="landingSpecFootnote">NumPy &amp; Pandas statistical profiling with 10 charts</span>
+                    <button type="button" onclick="enterWorkspace()" class="font-semibold text-[#111214] hover:underline shrink-0 ml-2">Open →</button>
                   </div>
                 </div>
               </div>
@@ -308,199 +363,222 @@
         </div>
       </div>
 
-      <!-- Architectural Telemetry Strip -->
-      <div class="bg-white border-b border-[#e4e4e0]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#e4e4e0]">
-          <div class="py-5 sm:py-6 lg:pr-6">
-            <div class="text-[11px] font-mono uppercase tracking-wider text-[#52555e]">Health Checkpoints</div>
-            <div class="text-2xl sm:text-3xl font-extrabold text-[#0c0d0f] mt-1 font-mono">10</div>
-            <div class="text-xs text-[#52555e] mt-1">Nulls, duplicates, skewness, leakage, IQR</div>
+      <!-- Benchmark Capabilities Strip -->
+      <div class="bg-white border-b border-[#e5e4df]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#e5e4df]">
+          <div class="py-6 lg:pr-6">
+            <div class="text-xs font-medium text-[#52565e]">Statistical Audits</div>
+            <div class="text-2xl sm:text-3xl font-bold text-[#111214] mt-1 tracking-tight">10</div>
+            <div class="text-xs text-[#52565e] mt-1">Nulls, duplicates, skewness, leakage, IQR bounds</div>
           </div>
-          <div class="py-5 sm:py-6 lg:px-6 pl-4">
-            <div class="text-[11px] font-mono uppercase tracking-wider text-[#52555e]">Visual Modules</div>
-            <div class="text-2xl sm:text-3xl font-extrabold text-[#0c0d0f] mt-1 font-mono">10</div>
-            <div class="text-xs text-[#52555e] mt-1">Interactive distributions &amp; correlation matrices</div>
+          <div class="py-6 lg:px-6 pl-4">
+            <div class="text-xs font-medium text-[#52565e]">Visual Charts</div>
+            <div class="text-2xl sm:text-3xl font-bold text-[#111214] mt-1 tracking-tight">10</div>
+            <div class="text-xs text-[#52565e] mt-1">Interactive distributions and correlation heatmaps</div>
           </div>
-          <div class="py-5 sm:py-6 lg:px-6">
-            <div class="text-[11px] font-mono uppercase tracking-wider text-[#52555e]">Corpus Schemas</div>
-            <div class="text-2xl sm:text-3xl font-extrabold text-[#0c0d0f] mt-1 font-mono">8</div>
-            <div class="text-xs text-[#52555e] mt-1">JSONL, ChatML, ShareGPT, Alpaca, RAG, CSV</div>
+          <div class="py-6 lg:px-6">
+            <div class="text-xs font-medium text-[#52565e]">Export Formats</div>
+            <div class="text-2xl sm:text-3xl font-bold text-[#111214] mt-1 tracking-tight">8</div>
+            <div class="text-xs text-[#52565e] mt-1">JSONL, ChatML, ShareGPT, Alpaca, RAG, CSV</div>
           </div>
-          <div class="py-5 sm:py-6 lg:pl-6 pl-4">
-            <div class="text-[11px] font-mono uppercase tracking-wider text-[#52555e]">Synthesis Quality Gate</div>
-            <div class="text-2xl sm:text-3xl font-extrabold text-[#0c0d0f] mt-1 font-mono">95+</div>
-            <div class="text-xs text-[#52555e] mt-1">Automated critic rewrite &amp; TF-IDF dedup</div>
+          <div class="py-6 lg:pl-6 pl-4">
+            <div class="text-xs font-medium text-[#52565e]">Curation Gate</div>
+            <div class="text-2xl sm:text-3xl font-bold text-[#111214] mt-1 tracking-tight">95+</div>
+            <div class="text-xs text-[#52565e] mt-1">Quality scoring and semantic deduplication</div>
           </div>
         </div>
       </div>
 
-      <!-- Modular System Architecture (3 Core Workspaces) -->
-      <div id="landingModules" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-10">
-        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#e4e4e0] pb-6">
+      <!-- Core Capabilities (3 Clean Workspaces) -->
+      <div id="landingModules" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 space-y-10">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#e5e4df] pb-6">
           <div>
-            <div class="text-[11px] font-mono uppercase tracking-[0.16em] text-[#0f4c81] font-semibold">Core System Modules</div>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0c0d0f] mt-1">Three specialized engineering workspaces</h2>
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#111214]">Three workspaces built for real data workflows</h2>
           </div>
-          <p class="text-xs sm:text-sm text-[#52555e] max-w-md">
-            Each subsystem runs in an isolated, full-screen workspace built for direct export into model training or executive reporting.
+          <p class="text-xs sm:text-sm text-[#52565e] max-w-md">
+            Inspect raw CSV datasets, prepare normalized tables for training, or synthesize unstructured files into training corpora.
           </p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <!-- Module 01 -->
-          <div class="card-base p-6 sm:p-7 flex flex-col justify-between bg-white">
+          <!-- Workspace 1 -->
+          <article class="card-base p-7 flex flex-col justify-between bg-white">
             <div>
-              <div class="flex items-center justify-between text-[11px] font-mono text-[#52555e] pb-4 mb-5 border-b border-[#f0f0ec]">
-                <span>MODULE 01 // PROFILER</span>
-                <i data-lucide="bar-chart-3" class="w-4 h-4 text-[#0c0d0f]"></i>
+              <div class="w-9 h-9 rounded bg-[#fafaf8] flex items-center justify-center text-[#111214] border border-[#e5e4df] mb-5">
+                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
               </div>
-              <h3 class="text-lg font-bold text-[#0c0d0f] tracking-tight">Automated EDA &amp; Visualizer</h3>
-              <p class="text-xs text-[#52555e] leading-relaxed mt-2 mb-5">
-                Upload raw CSV files up to 45MB to generate 10 statistical health checks and 10 interactive plots with live target column re-evaluation.
+              <h3 class="text-lg font-bold text-[#111214] tracking-tight">Automated EDA &amp; Visualizer</h3>
+              <p class="text-xs text-[#52555e] leading-relaxed mt-2.5 mb-6">
+                Upload raw CSV files up to 45 MB to run 10 statistical health checks and generate 10 interactive plots with dynamic target column re-evaluation.
               </p>
-              <div class="space-y-1.5 text-[11px] font-mono text-[#374151] bg-[#f7f7f5] border border-[#e4e4e0] rounded p-3 mb-6">
-                <div>INPUT &nbsp;: Structured CSV</div>
-                <div>OUTPUT : 10 Audits + 10 Charts + JSON</div>
-              </div>
+              <dl class="space-y-1.5 text-xs text-[#52565e] border-t border-[#f0efea] pt-4 mb-6">
+                <div class="flex justify-between"><dt>Input</dt><dd class="font-medium text-[#111214]">Tabular CSV</dd></div>
+                <div class="flex justify-between"><dt>Output</dt><dd class="font-medium text-[#111214]">Audits, Charts, JSON</dd></div>
+              </dl>
             </div>
-            <button type="button" onclick="enterWorkspace('eda')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold flex items-center justify-between transition">
-              <span>Launch EDA Workspace</span>
+            <button type="button" onclick="enterWorkspace('eda')" class="w-full py-2.5 px-4 rounded bg-[#111214] hover:bg-black text-white text-xs font-semibold flex items-center justify-between transition">
+              <span>Open EDA Workspace</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
-          </div>
+          </article>
 
-          <!-- Module 02 -->
-          <div class="card-base p-6 sm:p-7 flex flex-col justify-between bg-white">
+          <!-- Workspace 2 -->
+          <article class="card-base p-7 flex flex-col justify-between bg-white">
             <div>
-              <div class="flex items-center justify-between text-[11px] font-mono text-[#52555e] pb-4 mb-5 border-b border-[#f0f0ec]">
-                <span>MODULE 02 // SYNTHESIZER</span>
-                <i data-lucide="layers" class="w-4 h-4 text-[#0c0d0f]"></i>
+              <div class="w-9 h-9 rounded bg-[#fafaf8] flex items-center justify-center text-[#111214] border border-[#e5e4df] mb-5">
+                <i data-lucide="layers" class="w-4 h-4"></i>
               </div>
-              <h3 class="text-lg font-bold text-[#0c0d0f] tracking-tight">Multi-Format Dataset Synthesizer</h3>
-              <p class="text-xs text-[#52555e] leading-relaxed mt-2 mb-5">
-                Ingests PDFs, DOCX, Excel, JSON, and text batches; repairs OCR artifacts; formulates Basic/Intermediate/Advanced Q&amp;A; and filters below a 95 quality threshold.
+              <h3 class="text-lg font-bold text-[#111214] tracking-tight">Multi-Format Dataset Synthesizer</h3>
+              <p class="text-xs text-[#52555e] leading-relaxed mt-2.5 mb-6">
+                Ingests PDF, DOCX, Excel, JSON, and text batches; repairs OCR line breaks and watermarks; generates tiered Q&amp;A pairs; and filters records below a 95 score.
               </p>
-              <div class="space-y-1.5 text-[11px] font-mono text-[#374151] bg-[#f7f7f5] border border-[#e4e4e0] rounded p-3 mb-6">
-                <div>INPUT &nbsp;: N Documents (PDF, DOCX, XLSX)</div>
-                <div>OUTPUT : JSONL, ChatML, ShareGPT, RAG</div>
-              </div>
+              <dl class="space-y-1.5 text-xs text-[#52565e] border-t border-[#f0efea] pt-4 mb-6">
+                <div class="flex justify-between"><dt>Input</dt><dd class="font-medium text-[#111214]">Up to 10 documents</dd></div>
+                <div class="flex justify-between"><dt>Output</dt><dd class="font-medium text-[#111214]">JSONL, ChatML, ShareGPT, RAG</dd></div>
+              </dl>
             </div>
-            <button type="button" onclick="enterWorkspace('synthesizer')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold flex items-center justify-between transition">
-              <span>Launch Synthesizer Hub</span>
+            <button type="button" onclick="enterWorkspace('synthesizer')" class="w-full py-2.5 px-4 rounded bg-[#111214] hover:bg-black text-white text-xs font-semibold flex items-center justify-between transition">
+              <span>Open Synthesizer Hub</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
-          </div>
+          </article>
 
-          <!-- Module 03 -->
-          <div class="card-base p-6 sm:p-7 flex flex-col justify-between bg-white">
+          <!-- Workspace 3 -->
+          <article class="card-base p-7 flex flex-col justify-between bg-white">
             <div>
-              <div class="flex items-center justify-between text-[11px] font-mono text-[#52555e] pb-4 mb-5 border-b border-[#f0f0ec]">
-                <span>MODULE 03 // ML PREP</span>
-                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-[#0c0d0f]"></i>
+              <div class="w-9 h-9 rounded bg-[#fafaf8] flex items-center justify-center text-[#111214] border border-[#e5e4df] mb-5">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
               </div>
-              <h3 class="text-lg font-bold text-[#0c0d0f] tracking-tight">Autonomous Preprocessor &amp; Advisor</h3>
-              <p class="text-xs text-[#52555e] leading-relaxed mt-2 mb-5">
-                Deduplicates rows, imputes missing values, caps extreme outliers via Tukey 1.5×IQR winsorization, purges ID columns, and selects optimal ML algorithms.
+              <h3 class="text-lg font-bold text-[#111214] tracking-tight">Tabular Preprocessor &amp; ML Advisor</h3>
+              <p class="text-xs text-[#52555e] leading-relaxed mt-2.5 mb-6">
+                Removes duplicate rows, imputes missing values, caps extreme tails via Tukey 1.5×IQR bounds, drops identifier columns, and recommends modeling baselines.
               </p>
-              <div class="space-y-1.5 text-[11px] font-mono text-[#374151] bg-[#f7f7f5] border border-[#e4e4e0] rounded p-3 mb-6">
-                <div>INPUT &nbsp;: Uncleaned Tabular CSV</div>
-                <div>OUTPUT : Model-Ready CSV + ML Strategy</div>
-              </div>
+              <dl class="space-y-1.5 text-xs text-[#52565e] border-t border-[#f0efea] pt-4 mb-6">
+                <div class="flex justify-between"><dt>Input</dt><dd class="font-medium text-[#111214]">Uncleaned CSV</dd></div>
+                <div class="flex justify-between"><dt>Output</dt><dd class="font-medium text-[#111214]">Cleaned CSV &amp; ML Plan</dd></div>
+              </dl>
             </div>
-            <button type="button" onclick="enterWorkspace('preprocess')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold flex items-center justify-between transition">
-              <span>Launch Preprocessor Hub</span>
+            <button type="button" onclick="enterWorkspace('preprocess')" class="w-full py-2.5 px-4 rounded bg-[#111214] hover:bg-black text-white text-xs font-semibold flex items-center justify-between transition">
+              <span>Open Preprocessor Hub</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
-          </div>
+          </article>
         </div>
       </div>
 
-      <!-- 5-Stage Pipeline & Production Security Grid -->
-      <div id="landingArchitecture" class="bg-white border-y border-[#e4e4e0]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-12">
+      <!-- Execution Architecture & Security -->
+      <div id="landingArchitecture" class="bg-white border-y border-[#e5e4df]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 space-y-12">
 
-          <div class="space-y-2">
-            <div class="text-[11px] font-mono uppercase tracking-[0.16em] text-[#0f4c81] font-semibold">Execution Architecture</div>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0c0d0f]">End-to-end verification before export</h2>
+          <div class="max-w-2xl">
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#111214]">From raw files to verified datasets</h2>
+            <p class="text-xs sm:text-sm text-[#52565e] mt-2">
+              Every uploaded file passes deterministic validation, cleaning, and quality scoring before export.
+            </p>
           </div>
 
           <!-- 5-Stage Pipeline Steps -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-px bg-[#e4e4e0] border border-[#e4e4e0] rounded overflow-hidden">
-            <div class="bg-[#f7f7f5] p-5 space-y-2">
-              <div class="text-[11px] font-mono font-semibold text-[#0f4c81]">01 / INGEST</div>
-              <div class="text-sm font-bold text-[#0c0d0f]">Bounded Stream Read</div>
-              <p class="text-xs text-[#52555e] leading-relaxed">Validates extensions, BOM encodings, ZIP/XML safety limits, and chunk size ceilings.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-px bg-[#e5e4df] border border-[#e5e4df] rounded overflow-hidden">
+            <div class="bg-[#fafaf8] p-5 space-y-2">
+              <div class="text-xs font-semibold text-[#134b7a]">1. Ingest</div>
+              <div class="text-sm font-bold text-[#111214]">Stream Validation</div>
+              <p class="text-xs text-[#52565e] leading-relaxed">Checks extensions, BOM encodings, ZIP/XML limits, and file byte boundaries.</p>
             </div>
-            <div class="bg-[#f7f7f5] p-5 space-y-2">
-              <div class="text-[11px] font-mono font-semibold text-[#0f4c81]">02 / CLEAN</div>
-              <div class="text-sm font-bold text-[#0c0d0f]">Deterministic Scrubbing</div>
-              <p class="text-xs text-[#52555e] leading-relaxed">Repairs broken PDF hyphenation, removes watermarks/citations, or deduplicates CSV rows.</p>
+            <div class="bg-[#fafaf8] p-5 space-y-2">
+              <div class="text-xs font-semibold text-[#134b7a]">2. Clean</div>
+              <div class="text-sm font-bold text-[#111214]">Deterministic Scrubbing</div>
+              <p class="text-xs text-[#52565e] leading-relaxed">Repairs PDF hyphenation, removes watermarks/citations, or deduplicates CSV rows.</p>
             </div>
-            <div class="bg-[#f7f7f5] p-5 space-y-2">
-              <div class="text-[11px] font-mono font-semibold text-[#0f4c81]">03 / ENGINE</div>
-              <div class="text-sm font-bold text-[#0c0d0f]">Non-Blocking Compute</div>
-              <p class="text-xs text-[#52555e] leading-relaxed">Threadpool NumPy/Pandas analytics and pooled multi-key LLM synthesis with 429 cooldowns.</p>
+            <div class="bg-[#fafaf8] p-5 space-y-2">
+              <div class="text-xs font-semibold text-[#134b7a]">3. Process</div>
+              <div class="text-sm font-bold text-[#111214]">Statistical &amp; Corpus Engine</div>
+              <p class="text-xs text-[#52565e] leading-relaxed">Runs threadpool NumPy/Pandas profiling and structured synthesis with cooldown rotation.</p>
             </div>
-            <div class="bg-[#f7f7f5] p-5 space-y-2">
-              <div class="text-[11px] font-mono font-semibold text-[#0f4c81]">04 / AUDIT</div>
-              <div class="text-sm font-bold text-[#0c0d0f]">95+ Critic &amp; Leakage Gate</div>
-              <p class="text-xs text-[#52555e] leading-relaxed">Auto-polishes borderline Q&amp;A pairs, removes semantic near-duplicates, and checks |r| leakage.</p>
+            <div class="bg-[#fafaf8] p-5 space-y-2">
+              <div class="text-xs font-semibold text-[#134b7a]">4. Audit</div>
+              <div class="text-sm font-bold text-[#111214]">Quality &amp; Leakage Gate</div>
+              <p class="text-xs text-[#52565e] leading-relaxed">Refines borderline Q&amp;A pairs, removes semantic near-duplicates, and checks |r| leakage.</p>
             </div>
-            <div class="bg-[#f7f7f5] p-5 space-y-2">
-              <div class="text-[11px] font-mono font-semibold text-[#0f4c81]">05 / EXPORT</div>
-              <div class="text-sm font-bold text-[#0c0d0f]">Schema Serialization</div>
-              <p class="text-xs text-[#52555e] leading-relaxed">Instant conversion across Instruction JSONL, ChatML, ShareGPT, Alpaca, RAG, and CSV.</p>
+            <div class="bg-[#fafaf8] p-5 space-y-2">
+              <div class="text-xs font-semibold text-[#134b7a]">5. Export</div>
+              <div class="text-sm font-bold text-[#111214]">Format Serialization</div>
+              <p class="text-xs text-[#52565e] leading-relaxed">Exports Instruction JSONL, ChatML, ShareGPT, Alpaca, RAG, and cleaned CSV files.</p>
             </div>
           </div>
 
-          <!-- Security Guarantees -->
-          <div id="landingSecurity" class="pt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-            <div class="p-5 rounded border border-[#e4e4e0] bg-[#fafafa] space-y-1.5">
-              <div class="flex items-center space-x-2 text-xs font-bold text-[#0c0d0f]">
-                <i data-lucide="shield-check" class="w-4 h-4 text-[#0f4c81]"></i>
+          <!-- Security Controls -->
+          <div id="landingSecurity" class="pt-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="p-5 rounded border border-[#e5e4df] bg-[#fafaf8] space-y-1.5">
+              <div class="flex items-center space-x-2 text-xs font-bold text-[#111214]">
+                <i data-lucide="shield-check" class="w-4 h-4 text-[#134b7a]"></i>
                 <span>Firebase Token Auth</span>
               </div>
-              <p class="text-xs text-[#52555e] leading-relaxed">Every compute and AI route validates signed Firebase Bearer tokens server-side before processing.</p>
+              <p class="text-xs text-[#52565e] leading-relaxed">Every compute and synthesis route verifies signed Firebase Bearer tokens server-side.</p>
             </div>
-            <div class="p-5 rounded border border-[#e4e4e0] bg-[#fafafa] space-y-1.5">
-              <div class="flex items-center space-x-2 text-xs font-bold text-[#0c0d0f]">
-                <i data-lucide="lock" class="w-4 h-4 text-[#0f4c81]"></i>
+            <div class="p-5 rounded border border-[#e5e4df] bg-[#fafaf8] space-y-1.5">
+              <div class="flex items-center space-x-2 text-xs font-bold text-[#111214]">
+                <i data-lucide="lock" class="w-4 h-4 text-[#134b7a]"></i>
                 <span>Owner-Scoped Sessions</span>
               </div>
-              <p class="text-xs text-[#52555e] leading-relaxed">Active datasets are bound to each authenticated UID inside a TTL cache with zero cross-user access.</p>
+              <p class="text-xs text-[#52565e] leading-relaxed">Active datasets are tied strictly to each authenticated UID inside a RAM-bounded TTL cache.</p>
             </div>
-            <div class="p-5 rounded border border-[#e4e4e0] bg-[#fafafa] space-y-1.5">
-              <div class="flex items-center space-x-2 text-xs font-bold text-[#0c0d0f]">
-                <i data-lucide="activity" class="w-4 h-4 text-[#0f4c81]"></i>
+            <div class="p-5 rounded border border-[#e5e4df] bg-[#fafaf8] space-y-1.5">
+              <div class="flex items-center space-x-2 text-xs font-bold text-[#111214]">
+                <i data-lucide="activity" class="w-4 h-4 text-[#134b7a]"></i>
                 <span>Sliding-Window Quotas</span>
               </div>
-              <p class="text-xs text-[#52555e] leading-relaxed">Per-user rate limiting and key-pool semaphores prevent traffic bursts from exhausting API capacity.</p>
+              <p class="text-xs text-[#52565e] leading-relaxed">Per-user rate limits keep compute and synthesis workloads stable under multi-user demand.</p>
             </div>
-            <div class="p-5 rounded border border-[#e4e4e0] bg-[#fafafa] space-y-1.5">
-              <div class="flex items-center space-x-2 text-xs font-bold text-[#0c0d0f]">
-                <i data-lucide="file-check" class="w-4 h-4 text-[#0f4c81]"></i>
-                <span>Upload &amp; XSS Sanitization</span>
+            <div class="p-5 rounded border border-[#e5e4df] bg-[#fafaf8] space-y-1.5">
+              <div class="flex items-center space-x-2 text-xs font-bold text-[#111214]">
+                <i data-lucide="file-check" class="w-4 h-4 text-[#134b7a]"></i>
+                <span>Upload &amp; XML Guards</span>
               </div>
-              <p class="text-xs text-[#52555e] leading-relaxed">Chunked byte caps reject oversized payloads early; DOCX XML guards and HTML escaping prevent injection.</p>
+              <p class="text-xs text-[#52565e] leading-relaxed">Chunked byte caps reject oversized payloads early; DOCX DTD checks and HTML escaping block injection.</p>
             </div>
           </div>
 
         </div>
       </div>
 
-      <!-- Bottom Launch Callout -->
+      <!-- Technical Reference FAQ (Matches Structured FAQPage JSON-LD for SEO) -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 border-b border-[#e5e4df]">
+        <div class="mb-8">
+          <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[#111214]">Technical Questions</h2>
+          <p class="text-xs text-[#52565e] mt-1">File limits, export schemas, and security boundaries.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="p-5 rounded border border-[#e5e4df] bg-white space-y-1.5">
+            <h3 class="text-xs font-bold text-[#111214]">What file formats does QUBRIX support for profiling and dataset synthesis?</h3>
+            <p class="text-xs text-[#52565e] leading-relaxed">The Automated EDA Profiler and ML Preprocessor accept CSV files up to 45 MB. The Dataset Synthesizer accepts batches of up to 10 PDF, DOCX, XLSX, XLS, JSON, CSV, TSV, TXT, LOG, and Markdown files.</p>
+          </div>
+          <div class="p-5 rounded border border-[#e5e4df] bg-white space-y-1.5">
+            <h3 class="text-xs font-bold text-[#111214]">Which export formats are supported for model fine-tuning and RAG?</h3>
+            <p class="text-xs text-[#52565e] leading-relaxed">You can export curated datasets in Instruction JSONL, ChatML Messages JSONL, ShareGPT JSON, Alpaca JSON, Prompt-Completion JSONL, RAG Markdown, RAG Chunked JSON, and Clean CSV.</p>
+          </div>
+          <div class="p-5 rounded border border-[#e5e4df] bg-white space-y-1.5">
+            <h3 class="text-xs font-bold text-[#111214]">How does the ML Preprocessor clean messy tabular data?</h3>
+            <p class="text-xs text-[#52565e] leading-relaxed">It removes exact duplicate rows, strips whitespace casing drift, drops zero-variance and pure identifier columns, imputes numeric nulls with median and categorical nulls with mode, and caps extreme outliers to 1.5x IQR Tukey bounds.</p>
+          </div>
+          <div class="p-5 rounded border border-[#e5e4df] bg-white space-y-1.5">
+            <h3 class="text-xs font-bold text-[#111214]">How are uploaded datasets isolated across accounts?</h3>
+            <p class="text-xs text-[#52565e] leading-relaxed">Compute and synthesis endpoints verify signed Firebase authentication tokens on every request and isolate temporary session DataFrames by user UID inside a memory-bounded TTL cache.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Callout -->
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-        <div class="rounded-md bg-[#0c0d0f] text-white p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 border border-gray-800">
+        <div class="rounded-md bg-[#111214] text-white p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 border border-gray-800">
           <div class="space-y-2 max-w-xl">
-            <div class="text-[11px] font-mono uppercase tracking-[0.16em] text-gray-400">Ready for Production Data</div>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Enter the QUBRIX Workspace</h2>
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Ready to inspect your next dataset</h2>
             <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
-              Sign in with Google or email to profile tabular datasets, synthesize fine-tuning corpora, and track your analysis audits in Firestore.
+              Open the workspace to audit CSV files, clean tabular features, or convert source documents into training corpora.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-3 shrink-0">
-            <button type="button" onclick="enterWorkspace()" class="px-5 py-3 rounded bg-white hover:bg-gray-100 text-[#0c0d0f] text-xs font-bold inline-flex items-center space-x-2 transition">
-              <span>Launch Workspace Hub</span>
+            <button type="button" onclick="enterWorkspace()" class="px-5 py-3 rounded bg-white hover:bg-gray-100 text-[#111214] text-xs font-semibold inline-flex items-center space-x-2 transition">
+              <span>Open Workspace Hub</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
           </div>
@@ -514,48 +592,42 @@
     <!-- ========================================================= -->
     <section id="heroUploadState" class="hidden max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#e4e4e0] pb-6 mb-8">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#e5e4df] pb-6 mb-8">
         <div>
           <div class="flex items-center space-x-3 mb-3">
             <button type="button" onclick="navigateBack()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
               <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
               <span>Back</span>
             </button>
-            <button type="button" onclick="returnToLanding()" class="inline-flex items-center space-x-1 text-xs font-mono text-[#52555e] hover:text-[#0c0d0f] transition">
+            <button type="button" onclick="returnToLanding()" class="inline-flex items-center space-x-1 text-xs font-medium text-[#52565e] hover:text-[#111214] transition">
               <span>Overview</span>
             </button>
           </div>
-          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#0c0d0f] leading-tight">
+          <h2 class="text-2xl sm:text-4xl font-bold tracking-tight text-[#111214] leading-tight">
             Workspace Hub
-          </h1>
-          <p class="mt-2 text-xs sm:text-sm text-[#52555e] max-w-2xl">
-            Select an engine below to inspect tabular datasets, curate training corpora, or prepare model-ready ML pipelines.
+          </h2>
+          <p class="mt-2 text-xs sm:text-sm text-[#52565e] max-w-2xl">
+            Choose a workspace below to profile CSV files, curate multi-format training corpora, or prepare cleaned ML tables.
           </p>
-        </div>
-        <div class="text-[11px] font-mono text-[#52555e] bg-white border border-[#e4e4e0] px-3 py-1.5 rounded self-start sm:self-end">
-          3 ACTIVE ENGINES
         </div>
       </div>
 
-      <!-- 3 Precision Module Cards (Adaption Labs Style) -->
+      <!-- 3 Clean Module Cards -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
         
         <!-- CARD 1: Automated EDA & Audit -->
         <div onclick="navigateToFeaturePage('eda')" class="card-base p-7 flex flex-col justify-between bg-white cursor-pointer">
           <div>
-            <div class="flex items-center justify-between mb-6 pb-4 border-b border-[#f0f0ec]">
-              <span class="text-[11px] font-mono font-semibold text-[#0f4c81]">01 // EDA PROFILER</span>
-              <div class="w-9 h-9 rounded bg-[#f7f7f5] flex items-center justify-center text-[#0c0d0f] border border-[#e4e4e0]">
-                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
-              </div>
+            <div class="w-9 h-9 rounded bg-[#fafaf8] flex items-center justify-center text-[#111214] border border-[#e5e4df] mb-5">
+              <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
             </div>
-            <h2 class="text-lg font-bold text-[#0c0d0f] tracking-tight mb-2">Automated EDA &amp; Visualizer</h2>
-            <p class="text-xs text-[#52555e] leading-relaxed mb-8">
+            <h3 class="text-lg font-bold text-[#111214] tracking-tight mb-2">Automated EDA &amp; Visualizer</h3>
+            <p class="text-xs text-[#52565e] leading-relaxed mb-8">
               Statistical profiling for tabular CSVs. Executes 10 pre-modeling audits and renders 10 interactive charts across distributions, outliers, cardinality, and correlation matrices.
             </p>
           </div>
           <div class="space-y-2" onclick="event.stopPropagation()">
-            <button type="button" onclick="navigateToFeaturePage('eda')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold transition flex items-center justify-center space-x-2">
+            <button type="button" onclick="navigateToFeaturePage('eda')" class="w-full py-2.5 px-4 rounded bg-[#111214] hover:bg-black text-white text-xs font-semibold transition flex items-center justify-center space-x-2">
               <span>Open EDA Workspace</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
@@ -568,19 +640,16 @@
         <!-- CARD 2: Multi-Format Dataset Synthesizer -->
         <div onclick="navigateToFeaturePage('synthesizer')" class="card-base p-7 flex flex-col justify-between bg-white cursor-pointer">
           <div>
-            <div class="flex items-center justify-between mb-6 pb-4 border-b border-[#f0f0ec]">
-              <span class="text-[11px] font-mono font-semibold text-[#0f4c81]">02 // CORPUS ENGINE</span>
-              <div class="w-9 h-9 rounded bg-[#f7f7f5] flex items-center justify-center text-[#0c0d0f] border border-[#e4e4e0]">
-                <i data-lucide="layers" class="w-4 h-4"></i>
-              </div>
+            <div class="w-9 h-9 rounded bg-[#fafaf8] flex items-center justify-center text-[#111214] border border-[#e5e4df] mb-5">
+              <i data-lucide="layers" class="w-4 h-4"></i>
             </div>
-            <h2 class="text-lg font-bold text-[#0c0d0f] tracking-tight mb-2">Dataset Synthesizer</h2>
-            <p class="text-xs text-[#52555e] leading-relaxed mb-8">
-              Extracts and cleans knowledge from PDFs, DOCX, Excel, JSON, and TXT batches into Basic/Intermediate/Advanced Q&amp;A datasets across 8 fine-tuning &amp; RAG schemas.
+            <h3 class="text-lg font-bold text-[#111214] tracking-tight mb-2">Dataset Synthesizer</h3>
+            <p class="text-xs text-[#52565e] leading-relaxed mb-8">
+              Extracts and cleans knowledge from PDFs, DOCX, Excel, JSON, and TXT batches into Basic, Intermediate, and Advanced Q&amp;A datasets across 8 fine-tuning and RAG schemas.
             </p>
           </div>
           <div class="space-y-2" onclick="event.stopPropagation()">
-            <button type="button" onclick="navigateToFeaturePage('synthesizer')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold transition flex items-center justify-center space-x-2">
+            <button type="button" onclick="navigateToFeaturePage('synthesizer')" class="w-full py-2.5 px-4 rounded bg-[#111214] hover:bg-black text-white text-xs font-semibold transition flex items-center justify-center space-x-2">
               <span>Open Synthesizer Hub</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
@@ -590,22 +659,19 @@
           </div>
         </div>
 
-        <!-- CARD 3: Autonomous Data Preprocessor & ML Advisor -->
+        <!-- CARD 3: Tabular Preprocessor & ML Advisor -->
         <div onclick="navigateToFeaturePage('preprocess')" class="card-base p-7 flex flex-col justify-between bg-white cursor-pointer">
           <div>
-            <div class="flex items-center justify-between mb-6 pb-4 border-b border-[#f0f0ec]">
-              <span class="text-[11px] font-mono font-semibold text-[#0f4c81]">03 // ML PREPARATION</span>
-              <div class="w-9 h-9 rounded bg-[#f7f7f5] flex items-center justify-center text-[#0c0d0f] border border-[#e4e4e0]">
-                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
-              </div>
+            <div class="w-9 h-9 rounded bg-[#fafaf8] flex items-center justify-center text-[#111214] border border-[#e5e4df] mb-5">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
             </div>
-            <h2 class="text-lg font-bold text-[#0c0d0f] tracking-tight mb-2">Auto-Preprocessor &amp; ML Advisor</h2>
-            <p class="text-xs text-[#52555e] leading-relaxed mb-8">
+            <h3 class="text-lg font-bold text-[#111214] tracking-tight mb-2">Preprocessor &amp; ML Advisor</h3>
+            <p class="text-xs text-[#52565e] leading-relaxed mb-8">
               Automated preprocessing pipeline: imputes nulls, caps Tukey 1.5×IQR outliers, drops zero-variance IDs, and outputs model-ready CSVs with tailored ML recommendations.
             </p>
           </div>
           <div class="space-y-2" onclick="event.stopPropagation()">
-            <button type="button" onclick="navigateToFeaturePage('preprocess')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold transition flex items-center justify-center space-x-2">
+            <button type="button" onclick="navigateToFeaturePage('preprocess')" class="w-full py-2.5 px-4 rounded bg-[#111214] hover:bg-black text-white text-xs font-semibold transition flex items-center justify-center space-x-2">
               <span>Open Preprocessor Hub</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
@@ -701,8 +767,8 @@
           </button>
         </div>
         <div class="text-right">
-          <h2 class="text-base font-bold text-gray-900">Intelligent Multi-Format Dataset Synthesizer</h2>
-          <p class="text-xs text-gray-500">Deeply clean, understand & curate Basic/Intermediate/Advanced training datasets in JSONL, ChatML, ShareGPT, RAG & CSV</p>
+          <h2 class="text-base font-bold text-gray-900">Multi-Format Dataset Synthesizer</h2>
+          <p class="text-xs text-gray-500">Clean, extract, and structure source documents into JSONL, ChatML, ShareGPT, RAG &amp; CSV</p>
         </div>
       </div>
 
@@ -744,9 +810,8 @@
             <label class="relative border border-gray-300 rounded-lg p-3 cursor-pointer hover:border-gray-900 transition flex items-start space-x-2.5 bg-gray-50/50 has-[:checked]:bg-gray-900 has-[:checked]:text-white has-[:checked]:border-gray-900 group">
               <input type="radio" name="synthFormatOption" value="auto" checked class="mt-0.5 text-gray-900 focus:ring-0">
               <div class="min-w-0">
-                <div class="text-xs font-bold text-gray-900 group-has-[:checked]:text-white flex items-center space-x-1">
-                  <span>Auto-Detect</span>
-                  <span class="text-[9px] px-1 py-0.2 bg-gray-200 text-gray-700 group-has-[:checked]:bg-gray-800 group-has-[:checked]:text-gray-200 rounded">Recommended</span>
+                <div class="text-xs font-bold text-gray-900 group-has-[:checked]:text-white">
+                  Auto-Detect
                 </div>
                 <div class="text-[10px] text-gray-500 group-has-[:checked]:text-gray-300 mt-0.5 leading-tight">Instruction JSONL for docs or Clean CSV for tables</div>
               </div>
@@ -852,7 +917,7 @@
               <i data-lucide="check" class="w-4 h-4 text-gray-800"></i>
               <span id="fullSynthSuccessTitle">Production Dataset Synthesized Successfully!</span>
             </div>
-            <div id="fullSynthFormatBadge" class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold bg-gray-900 text-white">
+            <div id="fullSynthFormatBadge" class="text-xs font-mono font-medium text-gray-700 bg-white px-2.5 py-1 rounded border border-gray-200">
               Instruction JSONL
             </div>
           </div>
@@ -951,8 +1016,8 @@
           </button>
         </div>
         <div class="text-right">
-          <h2 class="text-base font-bold text-gray-900">Autonomous Preprocessor & ML Advisor</h2>
-          <p class="text-xs text-gray-500">End-to-End Cleaning, Outlier Capping & Machine Learning Algorithm Engine</p>
+          <h2 class="text-base font-bold text-gray-900">Tabular Preprocessor &amp; ML Advisor</h2>
+          <p class="text-xs text-gray-500">Data cleaning, Tukey 1.5x IQR capping, and baseline model selection</p>
         </div>
       </div>
 
@@ -1046,10 +1111,7 @@
         <div class="card-base p-6 bg-white border border-gray-200 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <div class="inline-flex items-center space-x-2 text-gray-800 bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-md text-xs font-semibold mb-1">
-                <i data-lucide="check" class="w-3.5 h-3.5 text-gray-700"></i>
-                <span>Data Preprocessed & Model-Ready</span>
-              </div>
+              <div class="text-[11px] font-medium text-[#134b7a] uppercase tracking-wider mb-1">Preprocessing Complete</div>
               <h3 class="text-base font-bold text-gray-900" id="preprocessResultFilename">model_ready_dataset.csv</h3>
               <p class="text-xs text-gray-500" id="preprocessResultSubtitle">Task: Classification | Target: Churn</p>
             </div>
@@ -1220,9 +1282,9 @@
           <div class="flex-1 w-full space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
               <div>
-                <div class="flex items-center space-x-2">
+                <div class="flex flex-wrap items-baseline gap-2.5">
                   <h3 id="fullProfileFullName" class="text-xl font-bold text-gray-900">User Name</h3>
-                  <span id="fullProfileRoleBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-800">Working Professional</span>
+                  <span id="fullProfileRoleBadge" class="text-xs font-medium text-gray-500">Working Professional</span>
                 </div>
                 <p id="fullProfileUsername" class="text-xs text-gray-500 font-mono mt-0.5">@username</p>
               </div>
@@ -1293,14 +1355,9 @@
         </div>
 
         <div class="card-base p-4 bg-white border border-gray-200">
-          <div class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Cloud Sync</div>
-          <div class="text-2xl font-bold text-gray-900 flex items-center space-x-2">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-gray-100 text-gray-800 border border-gray-200">
-              <span class="w-1.5 h-1.5 rounded-full bg-gray-700 mr-1.5"></span>
-              Live Sync
-            </span>
-          </div>
-          <div class="text-[10px] text-gray-400 mt-1">Firestore Encrypted Store</div>
+          <div class="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-1">Cloud Storage</div>
+          <div class="text-lg font-bold text-gray-900 mt-1">Connected</div>
+          <div class="text-[10px] text-gray-400 mt-0.5">Firestore encrypted history</div>
         </div>
       </div>
 
@@ -2044,7 +2101,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-  <script src="firebase-auth.js?v=2.6"></script>
+  <script src="firebase-auth.js?v=3.0"></script>
 
   <!-- Vercel Web Analytics (loaded only on Vercel hosts so Render/localhost never log 404) -->
   <script>
@@ -2055,6 +2112,6 @@
       document.body.appendChild(s);
     }
   </script>
-  <script src="app.js?v=5.4"></script>
+  <script src="app.js?v=6.0"></script>
 </body>
 </html>

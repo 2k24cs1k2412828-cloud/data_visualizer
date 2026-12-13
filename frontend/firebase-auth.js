@@ -888,7 +888,7 @@ async function loadUserAnalysisHistory() {
     docs.slice(0, 50).forEach(d => {
       const qScore = Number(d.qualityScore ?? 100);
       const scoreBadge = `
-        <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-100 text-gray-800 border border-gray-200 font-mono">
+        <span class="text-xs font-semibold text-gray-900 font-mono">
           ${qScore}/100 Score
         </span>
       `;

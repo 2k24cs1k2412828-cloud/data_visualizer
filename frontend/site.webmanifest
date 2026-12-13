@@ -1,0 +1,21 @@
+{
+  "name": "QUBRIX — Automated EDA, Data Cleaning & Dataset Synthesis",
+  "short_name": "QUBRIX",
+  "description": "Statistical profiling, automated tabular preprocessing, and multi-format training dataset curation.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafaf8",
+  "theme_color": "#0c0d0f",
+  "icons": [
+    {
+      "src": "/qubrix_icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/qubrix_brand.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
