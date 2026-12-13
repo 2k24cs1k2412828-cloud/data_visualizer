@@ -29,7 +29,23 @@ def clean_and_preprocess_dataset(df: pd.DataFrame, target_col: str = None) -> di
       "ml_recommendations": dict
     }
     """
-    original_df = df.copy()
+    if df is None or df.empty or len(df.columns) == 0:
+        raise ValueError("Dataset contains no records or columns.")
+
+    df = df.copy()
+    # Deduplicate/normalize column headers so df[col] always returns a Series
+    seen = {}
+    norm_cols = []
+    for i, c in enumerate(df.columns):
+        base = str(c).strip() if pd.notna(c) and str(c).strip() else f"column_{i + 1}"
+        if base in seen:
+            seen[base] += 1
+            norm_cols.append(f"{base}_{seen[base]}")
+        else:
+            seen[base] = 1
+            norm_cols.append(base)
+    df.columns = norm_cols
+    df.replace([np.inf, -np.inf], np.nan, inplace=True)
     actions = []
 
     # Initial stats
@@ -52,10 +68,10 @@ def clean_and_preprocess_dataset(df: pd.DataFrame, target_col: str = None) -> di
         else:
             target_col = df.columns[-1]
 
-    # 3. Detect and drop pure ID or zero-variance columns (excluding target)
+    # 3. Detect and drop pure ID or zero-variance columns (excluding target & keeping >= 2 cols if possible)
     dropped_cols = []
     for col in list(df.columns):
-        if col == target_col:
+        if col == target_col or len(df.columns) <= 1:
             continue
         nunique = df[col].nunique(dropna=True)
         # Zero variance (constant column)
@@ -64,7 +80,7 @@ def clean_and_preprocess_dataset(df: pd.DataFrame, target_col: str = None) -> di
             dropped_cols.append(col)
             actions.append(f"Dropped constant column '{col}' (zero variance).")
         # Pure ID column (every row unique and looks like an ID/index)
-        elif nunique == len(df) and (col.lower().endswith("id") or col.lower() in ["id", "index", "uid", "guid"]):
+        elif nunique == len(df) and len(df) > 5 and (col.lower().endswith("id") or col.lower() in ["id", "index", "uid", "guid"]):
             df = df.drop(columns=[col])
             dropped_cols.append(col)
             actions.append(f"Dropped pure identifier column '{col}' to prevent model memorization.")
@@ -167,11 +183,13 @@ def clean_and_preprocess_dataset(df: pd.DataFrame, target_col: str = None) -> di
         "health_score": 100
     }
 
-    # Normalize ml_recommendations so both list and named keys exist
-    models_list = ml_recommendations.get("recommended_models", [])
-    primary = ml_recommendations.get("primary_model") or (models_list[0] if len(models_list) > 0 else None)
-    baseline = ml_recommendations.get("baseline_model") or (models_list[1] if len(models_list) > 1 else (models_list[-1] if len(models_list) > 0 else None))
-    interp = ml_recommendations.get("interpretable_model") or (models_list[2] if len(models_list) > 2 else None)
+    # Normalize ml_recommendations so both list and named keys exist safely
+    raw_models = ml_recommendations.get("recommended_models") or []
+    models_list = [dict(m) for m in raw_models if isinstance(m, dict)]
+    ml_recommendations["recommended_models"] = models_list
+    primary = ml_recommendations.get("primary_model") if isinstance(ml_recommendations.get("primary_model"), dict) else (models_list[0] if len(models_list) > 0 else None)
+    baseline = ml_recommendations.get("baseline_model") if isinstance(ml_recommendations.get("baseline_model"), dict) else (models_list[1] if len(models_list) > 1 else (models_list[-1] if len(models_list) > 0 else None))
+    interp = ml_recommendations.get("interpretable_model") if isinstance(ml_recommendations.get("interpretable_model"), dict) else (models_list[2] if len(models_list) > 2 else None)
 
     if primary and not isinstance(primary.get("why"), str):
         primary["why"] = primary.get("rationale", "")
@@ -218,7 +236,6 @@ def generate_ml_recommendations(df: pd.DataFrame, target_col: str, ml_task: str,
     and evaluation metrics based on exact dataset properties.
     """
     num_features = len(df.columns) - 1
-    sample_preview = df.head(5).to_dict(orient="records")
 
     prompt = f"""
 You are a Principal Lead Data Scientist. A user has uploaded a dataset for automated cleaning and preprocessing.
@@ -260,8 +277,11 @@ Return ONLY the raw JSON object. Do not include markdown codeblocks or explanati
             clean_resp = re.sub(r"^```(?:json)?\s*", "", clean_resp)
             clean_resp = re.sub(r"\s*```$", "", clean_resp)
 
-        import json_repair
-        rec_data = json_repair.loads(clean_resp)
+        try:
+            rec_data = json.loads(clean_resp)
+        except Exception:
+            import json_repair
+            rec_data = json_repair.loads(clean_resp)
         if isinstance(rec_data, dict) and "recommended_models" in rec_data:
             return rec_data
     except Exception as e:

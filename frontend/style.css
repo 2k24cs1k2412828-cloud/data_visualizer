@@ -1,47 +1,131 @@
-/* Human-Crafted SaaS Design System (Stripe / Linear / GitHub aesthetic) */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* QUBRIX Precision Engineering Design System (Adaption-Inspired Editorial Grid) */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --bg-canvas: #f7f7f5;
+  --bg-surface: #ffffff;
+  --ink-primary: #0c0d0f;
+  --ink-secondary: #52555e;
+  --border-hairline: #e4e4e0;
+  --accent-cobalt: #0f4c81;
 }
 
 * {
   box-sizing: border-box;
 }
 
-body {
-  font-family: var(--font-sans);
-  background-color: #fafafa;
-  color: #111827;
-  -webkit-font-smoothing: antialiased;
+html {
+  scroll-behavior: smooth;
 }
 
-/* Crisp borders and real SaaS shadows */
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono {
+  font-family: var(--font-mono) !important;
+}
+
+/* Subtle architectural graph-paper background for landing hero */
+.blueprint-grid {
+  background-image:
+    linear-gradient(to right, rgba(12, 13, 15, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(12, 13, 15, 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Launch Splash Curtain */
+#splashScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  background-color: #0b0d10;
+  color: #f7f7f5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#splashScreen.splash-exit {
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+}
+
+#splashScreen.splash-done {
+  display: none !important;
+}
+
+.splash-progress-track {
+  width: 220px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  position: relative;
+}
+
+.splash-progress-fill {
+  position: absolute;
+  inset: 0;
+  background: #f7f7f5;
+  transform-origin: left center;
+  animation: splashBar 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes splashBar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Crisp borders and real SaaS architectural surfaces */
 .card-base {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px 0 rgba(12, 13, 15, 0.03);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .card-base:hover {
-  border-color: #d1d5db;
+  border-color: #c8c8c2;
+}
+
+/* Non-blocking Toast Banner */
+#appToast {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 100001;
+  max-width: 26rem;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+#appToast.hidden {
+  display: none !important;
 }
 
 /* Minimalist scrollbar */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f3f4f6;
+  background: #efefec;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d1d5db;
-  border-radius: 4px;
+  background: #cbcbc5;
+  border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+  background: #9c9c94;
 }
 
 /* Clean data tables */
@@ -53,21 +137,21 @@ body {
 .saas-table th {
   text-align: left;
   padding: 10px 14px;
-  background-color: #f9fafb;
-  color: #4b5563;
+  background-color: #f4f4f1;
+  color: #3f434a;
   font-weight: 600;
   font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  border-bottom: 1px solid #e5e7eb;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--border-hairline);
 }
 .saas-table td {
   padding: 10px 14px;
-  border-bottom: 1px solid #f3f4f6;
-  color: #1f2937;
+  border-bottom: 1px solid #f0f0ec;
+  color: #181a1f;
 }
 .saas-table tr:hover td {
-  background-color: #f9fafb;
+  background-color: #fafaf8;
 }
 
 /* Heatmap cell */
@@ -82,7 +166,7 @@ body {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(17, 24, 39, 0.65);
+  background-color: rgba(11, 13, 16, 0.68);
   backdrop-filter: blur(4px);
   z-index: 99999;
   display: flex;

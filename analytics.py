@@ -5,11 +5,33 @@ import numpy as np
 import pandas as pd
 from typing import Dict, Any, List, Optional
 
+def _normalize_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+    """Ensures unique string column names and finite numeric behavior without mutating caller."""
+    df = df.copy()
+    seen = {}
+    new_cols = []
+    for i, c in enumerate(df.columns):
+        raw_col = str(c).replace("\ufeff", "").strip() if pd.notna(c) else ""
+        base = raw_col if raw_col else f"column_{i + 1}"
+        if base in seen:
+            seen[base] += 1
+            new_cols.append(f"{base}_{seen[base]}")
+        else:
+            seen[base] = 1
+            new_cols.append(base)
+    df.columns = new_cols
+    return df
+
+
 def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str, Any]:
     """
     Performs the 10 investigations and prepares data for the 10 visualizations.
     Ensures safe fallbacks so EVERY plot always renders cleanly regardless of dataset shape.
     """
+    if df is None or df.empty or len(df.columns) == 0:
+        raise ValueError("Dataset must contain at least one row and one column.")
+
+    df = _normalize_dataframe(df)
     n_rows, n_cols = df.shape
     columns = list(df.columns)
     
@@ -83,10 +105,11 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
         "details": missing_records
     }
     
-    # 4. Duplicate Records
+    # 4. Duplicate Records & cached cardinality counts
+    nunique_map = {c: int(df[c].nunique(dropna=True)) for c in columns}
     exact_duplicates = int(df.duplicated().sum())
     exact_dup_pct = round(float((exact_duplicates / max(1, n_rows)) * 100), 2)
-    potential_feature_cols = [c for c in columns if df[c].nunique() < n_rows * 0.95]
+    potential_feature_cols = [c for c in columns if nunique_map[c] < n_rows * 0.95]
     partial_duplicates = 0
     if potential_feature_cols and len(potential_feature_cols) >= 2:
         partial_duplicates = int(df.duplicated(subset=potential_feature_cols[:8]).sum())
@@ -101,7 +124,7 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
     # 5. Statistical Summary
     stats_records = []
     for col in num_cols:
-        s = df[col].dropna()
+        s = df[col].replace([np.inf, -np.inf], np.nan).dropna()
         if len(s) > 0:
             q25 = float(np.percentile(s, 25))
             q75 = float(np.percentile(s, 75))
@@ -161,23 +184,26 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
         ts = df[target_col]
         is_num_target = pd.api.types.is_numeric_dtype(ts) and ts.nunique() > 10
         if is_num_target:
-            ts_clean = ts.dropna()
-            hist_vals, bin_edges = np.histogram(ts_clean, bins=12)
-            target_info = {
-                "column": target_col,
-                "task_type": "Regression",
-                "count": int(ts_clean.count()),
-                "mean": round(float(ts_clean.mean()), 3),
-                "median": round(float(ts_clean.median()), 3),
-                "std": round(float(ts_clean.std()), 3),
-                "min": round(float(ts_clean.min()), 3),
-                "max": round(float(ts_clean.max()), 3),
-                "skew": round(float(ts_clean.skew()), 3) if len(ts_clean) > 2 else 0.0,
-                "distribution": {
-                    "hist_values": [int(x) for x in hist_vals.tolist()],
-                    "bin_edges": [round(float(x), 2) for x in bin_edges.tolist()]
+            ts_clean = ts.replace([np.inf, -np.inf], np.nan).dropna()
+            if len(ts_clean) > 0:
+                hist_vals, bin_edges = np.histogram(ts_clean, bins=12)
+                target_info = {
+                    "column": target_col,
+                    "task_type": "Regression",
+                    "count": int(ts_clean.count()),
+                    "mean": round(float(ts_clean.mean()), 3),
+                    "median": round(float(ts_clean.median()), 3),
+                    "std": round(float(ts_clean.std()), 3) if len(ts_clean) > 1 else 0.0,
+                    "min": round(float(ts_clean.min()), 3),
+                    "max": round(float(ts_clean.max()), 3),
+                    "skew": round(float(ts_clean.skew()), 3) if len(ts_clean) > 2 else 0.0,
+                    "distribution": {
+                        "hist_values": [int(x) for x in hist_vals.tolist()],
+                        "bin_edges": [round(float(x), 2) for x in bin_edges.tolist()]
+                    }
                 }
-            }
+            else:
+                target_info = {"column": target_col, "task_type": "Regression", "count": 0, "mean": 0.0, "median": 0.0, "std": 0.0, "min": 0.0, "max": 0.0, "skew": 0.0, "distribution": {"hist_values": [], "bin_edges": []}}
         else:
             val_counts = ts.value_counts(dropna=False).head(15)
             props = (val_counts / max(1, len(ts)) * 100).round(2)
@@ -207,7 +233,7 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
     outlier_records = []
     total_outlier_count = 0
     for col in num_cols:
-        s = df[col].dropna()
+        s = df[col].replace([np.inf, -np.inf], np.nan).dropna()
         if len(s) > 4:
             q25 = float(s.quantile(0.25))
             q75 = float(s.quantile(0.75))
@@ -270,12 +296,12 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
             })
     for col in columns:
         c_low = col.lower()
-        if any(id_word in c_low for id_word in ['id', 'uuid', 'guid', 'index', 'account_no', 'ssn']) and df[col].nunique() > n_rows * 0.8:
+        if any(id_word in c_low for id_word in ['id', 'uuid', 'guid', 'index', 'account_no', 'ssn']) and nunique_map[col] > n_rows * 0.8:
             quality_issues.append({
                 "type": "ID Proxy / High Overfit Risk",
                 "column": col,
                 "severity": "Medium",
-                "description": f"Feature '{col}' behaves like a primary key ({df[col].nunique()} distinct values). High memorization risk."
+                "description": f"Feature '{col}' behaves like a primary key ({nunique_map[col]} distinct values). High memorization risk."
             })
     if target_col in num_cols:
         for col in num_cols:
@@ -289,6 +315,8 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
                         "description": f"Feature '{col}' has {round(corr_val, 3)} correlation with target '{target_col}'. High risk of post-event data leakage."
                     })
     for col in cat_cols:
+        if nunique_map.get(col, 0) > 1000:
+            continue
         s = df[col].dropna().astype(str)
         unique_raw = set(s.unique())
         unique_lower = set(s.str.lower().str.strip().unique())
@@ -332,7 +360,7 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
     # 2. Histograms (for numerical features)
     histograms = {}
     for col in num_cols[:12]:
-        s = df[col].dropna()
+        s = df[col].replace([np.inf, -np.inf], np.nan).dropna()
         if len(s) > 0:
             counts, bin_edges = np.histogram(s, bins=12)
             histograms[col] = {
@@ -347,7 +375,7 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
     # 3. Box Plots (distribution metrics)
     boxplots = {}
     for col in num_cols[:12]:
-        s = df[col].dropna()
+        s = df[col].replace([np.inf, -np.inf], np.nan).dropna()
         if len(s) > 0:
             q1 = float(s.quantile(0.25))
             med = float(s.median())
@@ -399,7 +427,7 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
             scatter_pairs_to_use.append((num_cols[i], num_cols[i+1], clean_c))
 
     for f1, f2, corr in scatter_pairs_to_use:
-        sub = df[[f1, f2]].dropna()
+        sub = df[[f1, f2]].replace([np.inf, -np.inf], np.nan).dropna()
         if len(sub) > 250:
             sub = sub.sample(250, random_state=42)
         valid_corr = 0.0 if (corr is None or pd.isna(corr)) else corr
@@ -418,7 +446,7 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
     pairplot_cols = num_cols[:4]
     pairplot_data = {"columns": pairplot_cols, "samples": []}
     if len(pairplot_cols) >= 2:
-        sub = df[pairplot_cols].dropna()
+        sub = df[pairplot_cols].replace([np.inf, -np.inf], np.nan).dropna()
         if len(sub) > 120:
             sub = sub.sample(120, random_state=42)
         pairplot_data["samples"] = [
@@ -436,7 +464,7 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
                     grouped = []
                     unique_classes = df[target_col].dropna().unique()[:6]
                     for cls_val in unique_classes:
-                        vals = df[df[target_col] == cls_val][col].dropna()
+                        vals = df[df[target_col] == cls_val][col].replace([np.inf, -np.inf], np.nan).dropna()
                         if len(vals) > 0:
                             grouped.append({
                                 "class": str(cls_val),
@@ -449,7 +477,7 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
         else:
             for col in num_cols[:6]:
                 if col != target_col:
-                    sub = df[[col, target_col]].dropna()
+                    sub = df[[col, target_col]].replace([np.inf, -np.inf], np.nan).dropna()
                     if len(sub) > 200:
                         sub = sub.sample(200, random_state=42)
                     feat_vs_target[col] = {
@@ -471,7 +499,7 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
 
     if best_dt_col and num_cols:
         try:
-            ts_copy = df[[best_dt_col, num_cols[0]]].dropna().copy()
+            ts_copy = df[[best_dt_col, num_cols[0]]].replace([np.inf, -np.inf], np.nan).dropna().copy()
             ts_copy['parsed_dt'] = pd.to_datetime(ts_copy[best_dt_col], errors='coerce')
             ts_copy = ts_copy.dropna().sort_values('parsed_dt')
             if len(ts_copy) > 0:
@@ -493,7 +521,7 @@ def analyze_dataset(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
     # Fallback to Sequence / Row Index Trend Plot if no date is present
     if not timeseries_data and num_cols:
         target_eval_col = num_cols[0] if num_cols[0] != target_col else (num_cols[1] if len(num_cols) > 1 else num_cols[0])
-        s_vals = df[target_eval_col].dropna()
+        s_vals = df[target_eval_col].replace([np.inf, -np.inf], np.nan).dropna()
         sample_size = min(150, len(s_vals))
         step = max(1, len(s_vals) // sample_size)
         sampled_vals = s_vals.iloc[::step].head(150)

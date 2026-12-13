@@ -50,10 +50,312 @@ const SAAS_COLORS = {
   text: '#6b7280'          // gray-500
 };
 
+async function authFetch(path, options = {}) {
+  const buildHeaders = async (forceRefresh = false) => {
+    const headers = new Headers(options.headers || {});
+    const user = (typeof auth !== 'undefined' && auth) ? auth.currentUser : null;
+    if (user && typeof user.getIdToken === 'function') {
+      try {
+        const idToken = await user.getIdToken(forceRefresh);
+        if (idToken) headers.set('Authorization', `Bearer ${idToken}`);
+      } catch (tokErr) {
+        console.warn('Unable to retrieve auth token:', tokErr);
+      }
+    }
+    return headers;
+  };
+
+  let headers = await buildHeaders(false);
+  let res = await fetch(apiUrl(path), { ...options, headers });
+
+  if (res.status === 401) {
+    const user = (typeof auth !== 'undefined' && auth) ? auth.currentUser : null;
+    if (user && typeof user.getIdToken === 'function') {
+      headers = await buildHeaders(true);
+      res = await fetch(apiUrl(path), { ...options, headers });
+    }
+    if (res.status === 401 && typeof openAuthModal === 'function') {
+      openAuthModal('signin');
+    }
+  }
+  return res;
+}
+
+let _toastTimer = null;
+function showToast(message, type = 'info') {
+  const toast = document.getElementById('appToast');
+  const msgEl = document.getElementById('appToastMessage');
+  const iconEl = document.getElementById('appToastIcon');
+  if (!toast || !msgEl) {
+    alert(message);
+    return;
+  }
+  msgEl.textContent = message;
+  if (iconEl) {
+    iconEl.setAttribute('data-lucide', type === 'error' ? 'alert-circle' : (type === 'success' ? 'check-circle-2' : 'info'));
+  }
+  toast.classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+  if (_toastTimer) clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(hideToast, 5000);
+}
+
+function hideToast() {
+  const toast = document.getElementById('appToast');
+  if (toast) toast.classList.add('hidden');
+}
+
+function dismissSplashScreen() {
+  if (typeof __quickDismissSplash === 'function') {
+    __quickDismissSplash();
+    return;
+  }
+  const splash = document.getElementById('splashScreen');
+  try { sessionStorage.setItem('qubrix_splash_seen', '1'); } catch (_) {}
+  if (!splash || splash.classList.contains('splash-exit')) return;
+  splash.classList.add('splash-exit');
+  setTimeout(() => {
+    splash.classList.add('splash-done');
+  }, 520);
+}
+
+const LANDING_SPECS = {
+  audit: {
+    endpoint: 'POST /api/upload',
+    status: '200 OK · Verified',
+    footnote: 'Deterministic NumPy/Pandas Profiler',
+    code: `{
+  "cleanliness_score": 96,
+  "shape": { "rows": 353, "columns": 10 },
+  "outliers": { "method": "Tukey 1.5xIQR", "flagged": 4 },
+  "leakage_checks": "Passed (|r| < 0.95)",
+  "visualizations": [
+    "Missingness Matrix",
+    "Pearson Correlation Heatmap",
+    "Pairwise Scatter & Boxplots"
+  ]
+}`
+  },
+  synth: {
+    endpoint: 'POST /api/synthesize',
+    status: '200 OK · Score 98/100',
+    footnote: '5-Stage Critic Filter & Topic Coverage',
+    code: `{
+  "instruction": "Why use Tukey IQR winsorization?",
+  "output": "Capping extreme tails at Q1-1.5*IQR preserves sample size while preventing outliers from distorting linear weights.",
+  "metadata": {
+    "difficulty": "Intermediate",
+    "topics": ["Outlier Handling", "Linear Models"],
+    "quality_score": 98
+  }
+}`
+  },
+  prep: {
+    endpoint: 'POST /api/preprocess',
+    status: '200 OK · Model-Ready',
+    footnote: 'Automated Imputation, Capping & Advisor',
+    code: `{
+  "audit_before": { "health_score": 68, "nulls": 36 },
+  "audit_after": { "health_score": 100, "nulls": 0 },
+  "actions": [
+    "Removed 3 duplicate rows",
+    "Dropped pure identifier 'CustomerID'",
+    "Capped extreme outliers at 1.5x IQR"
+  ],
+  "primary_model": "LightGBM Classifier"
+}`
+  }
+};
+
+function switchLandingSpec(key) {
+  const spec = LANDING_SPECS[key];
+  if (!spec) return;
+  const epEl = document.getElementById('landingSpecEndpoint');
+  const stEl = document.getElementById('landingSpecStatus');
+  const fnEl = document.getElementById('landingSpecFootnote');
+  const codeEl = document.getElementById('landingSpecCode');
+  if (epEl) epEl.textContent = spec.endpoint;
+  if (stEl) stEl.textContent = spec.status;
+  if (fnEl) fnEl.textContent = spec.footnote;
+  if (codeEl) codeEl.textContent = spec.code;
+
+  ['Audit', 'Synth', 'Prep'].forEach(suffix => {
+    const btn = document.getElementById(`specTab${suffix}`);
+    if (!btn) return;
+    const isMatch = (suffix === 'Audit' && key === 'audit') || (suffix === 'Synth' && key === 'synth') || (suffix === 'Prep' && key === 'prep');
+    btn.className = isMatch
+      ? 'px-2 py-0.5 rounded bg-white text-[#0c0d0f] font-semibold transition'
+      : 'px-2 py-0.5 rounded text-gray-400 hover:text-white transition';
+  });
+}
+
+const VIEW_SECTION_MAP = {
+  landing: 'landingView',
+  hub: 'heroUploadState',
+  eda: 'fullPageEdaSection',
+  synthesizer: 'fullPageSynthesizerSection',
+  preprocess: 'fullPagePreprocessSection',
+  preprocess_results: 'fullPagePreprocessResultsSection',
+  profile: 'fullPageProfileSection',
+  dashboard: 'dashboardState'
+};
+
+let currentViewId = 'landing';
+let viewHistoryStack = [];
+
+function setHeaderLandingMode(isLanding) {
+  const navLinks = document.getElementById('landingNavLinks');
+  const backBtn = document.getElementById('globalHeaderBackBtn');
+  const hubBtn = document.getElementById('navBackToHubBtn');
+  const overviewBtn = document.getElementById('navBackToOverviewBtn');
+  const openWsBtn = document.getElementById('navOpenWorkspaceBtn');
+
+  if (navLinks) {
+    navLinks.classList.toggle('md:flex', isLanding);
+    navLinks.classList.toggle('md:hidden', !isLanding);
+  }
+  if (backBtn) {
+    backBtn.classList.toggle('hidden', isLanding);
+    backBtn.classList.toggle('inline-flex', !isLanding);
+  }
+  if (hubBtn) {
+    const showHub = !isLanding && currentViewId !== 'hub';
+    hubBtn.classList.toggle('hidden', !showHub);
+    hubBtn.classList.toggle('sm:inline-flex', showHub);
+  }
+  if (overviewBtn) {
+    overviewBtn.classList.toggle('hidden', isLanding);
+    overviewBtn.classList.toggle('md:inline-flex', !isLanding);
+  }
+  if (openWsBtn) {
+    openWsBtn.classList.toggle('sm:inline-flex', isLanding);
+    openWsBtn.classList.toggle('sm:hidden', !isLanding);
+  }
+}
+
+function activateView(viewId, { pushHistory = true, resetHistory = false } = {}) {
+  const resolvedView = VIEW_SECTION_MAP[viewId] ? viewId : 'hub';
+
+  if (resetHistory) {
+    viewHistoryStack = [];
+  } else if (pushHistory && currentViewId && currentViewId !== resolvedView) {
+    if (viewHistoryStack[viewHistoryStack.length - 1] !== currentViewId) {
+      viewHistoryStack.push(currentViewId);
+      if (viewHistoryStack.length > 25) viewHistoryStack.shift();
+    }
+  }
+
+  Object.values(VIEW_SECTION_MAP).forEach(secId => {
+    const el = document.getElementById(secId);
+    if (el) el.classList.add('hidden');
+  });
+  const readinessSection = document.getElementById('fullPageReadinessSection');
+  if (readinessSection) readinessSection.classList.add('hidden');
+
+  const targetEl = document.getElementById(VIEW_SECTION_MAP[resolvedView]);
+  if (targetEl) targetEl.classList.remove('hidden');
+
+  currentViewId = resolvedView;
+  setHeaderLandingMode(resolvedView === 'landing');
+
+  const activeFileBadge = document.getElementById('activeFileBadge');
+  if (activeFileBadge) {
+    if (resolvedView === 'dashboard' && globalData) {
+      activeFileBadge.classList.add('hidden', 'sm:flex');
+      activeFileBadge.classList.remove('flex');
+    } else {
+      activeFileBadge.classList.add('hidden');
+      activeFileBadge.classList.remove('flex', 'sm:flex');
+    }
+  }
+
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+    lucide.createIcons();
+  }
+}
+
+function navigateBack() {
+  dismissSplashScreen();
+  while (viewHistoryStack.length > 0 && viewHistoryStack[viewHistoryStack.length - 1] === currentViewId) {
+    viewHistoryStack.pop();
+  }
+  if (viewHistoryStack.length > 0) {
+    const previousView = viewHistoryStack.pop();
+    activateView(previousView, { pushHistory: false });
+    return;
+  }
+  if (currentViewId === 'preprocess_results') {
+    activateView('preprocess', { pushHistory: false });
+  } else if (currentViewId === 'hub') {
+    activateView('landing', { pushHistory: false, resetHistory: true });
+  } else if (currentViewId !== 'landing') {
+    activateView('hub', { pushHistory: false });
+  }
+}
+
+function enterWorkspace(moduleId = null) {
+  dismissSplashScreen();
+  if (moduleId) {
+    navigateToFeaturePage(moduleId);
+    return;
+  }
+  activateView('hub');
+}
+
+function launchSampleAuditDemo(sampleName = 'customer_churn') {
+  if (!requireAuth(() => launchSampleAuditDemo(sampleName))) return null;
+  dismissSplashScreen();
+  return loadSample(sampleName);
+}
+
+function openLegalModal(section = 'privacy') {
+  const modal = document.getElementById('legalModal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  const titleEl = document.getElementById('legalModalTitle');
+  const privacyEl = document.getElementById('legalPrivacyBody');
+  const termsEl = document.getElementById('legalTermsBody');
+  if (section === 'terms') {
+    if (titleEl) titleEl.textContent = 'Terms of Service';
+    if (privacyEl) privacyEl.classList.add('hidden');
+    if (termsEl) termsEl.classList.remove('hidden');
+  } else {
+    if (titleEl) titleEl.textContent = 'Privacy Policy & Data Security';
+    if (termsEl) termsEl.classList.add('hidden');
+    if (privacyEl) privacyEl.classList.remove('hidden');
+  }
+}
+
+function closeLegalModal() {
+  const modal = document.getElementById('legalModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeLegalModal();
+});
+
+function returnToLanding() {
+  dismissSplashScreen();
+  activateView('landing', { pushHistory: false, resetHistory: true });
+}
+
 // On DOM Loaded: strictly DO NOT auto-load any dummy dataset!
 document.addEventListener('DOMContentLoaded', () => {
-  lucide.createIcons();
+  if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+    lucide.createIcons();
+  }
   setupUploadListeners();
+  let seenSplash = false;
+  try { seenSplash = sessionStorage.getItem('qubrix_splash_seen') === '1'; } catch (_) {}
+  if (seenSplash) {
+    dismissSplashScreen();
+  } else {
+    setTimeout(dismissSplashScreen, 750);
+  }
 
   // Pre-warm remote Render backend silently while user explores UI or signs in
   if (API_BASE_URL) {
@@ -71,13 +373,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Check if user is authenticated before performing actions
 function requireAuth(actionCallback) {
-  // Check if firebase auth has an active user
   const user = (typeof auth !== 'undefined' && auth) ? auth.currentUser : null;
   if (user) {
-    if (actionCallback) actionCallback();
+    window._pendingPostAuthAction = null;
     return true;
   }
-  // Not authenticated: prompt user to create account or sign in first
+  if (typeof actionCallback === 'function') {
+    window._pendingPostAuthAction = actionCallback;
+  }
   if (typeof openAuthModal === 'function') {
     openAuthModal('signup');
   }
@@ -154,6 +457,55 @@ function setupUploadListeners() {
       }
     });
   }
+
+  // Drag-and-drop support for Dataset Synthesizer batch drop area
+  const fullSynthDrop = document.getElementById('fullSynthDropArea');
+  if (fullSynthDrop) {
+    ['dragenter', 'dragover'].forEach(ev => {
+      fullSynthDrop.addEventListener(ev, (e) => {
+        e.preventDefault();
+        fullSynthDrop.classList.add('border-gray-700', 'bg-gray-100');
+      });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      fullSynthDrop.addEventListener(ev, (e) => {
+        e.preventDefault();
+        fullSynthDrop.classList.remove('border-gray-700', 'bg-gray-100');
+      });
+    });
+    fullSynthDrop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (!requireAuth()) return;
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        fullSelectedFiles = Array.from(e.dataTransfer.files);
+        renderSelectedFilesList();
+      }
+    });
+  }
+
+  // Drag-and-drop support for Autonomous Preprocessor CSV drop area
+  const preprocessDrop = document.getElementById('preprocessDropArea');
+  if (preprocessDrop) {
+    ['dragenter', 'dragover'].forEach(ev => {
+      preprocessDrop.addEventListener(ev, (e) => {
+        e.preventDefault();
+        preprocessDrop.classList.add('border-gray-700', 'bg-gray-100');
+      });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      preprocessDrop.addEventListener(ev, (e) => {
+        e.preventDefault();
+        preprocessDrop.classList.remove('border-gray-700', 'bg-gray-100');
+      });
+    });
+    preprocessDrop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (!requireAuth()) return;
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handlePreprocessFileSelected({ target: { files: e.dataTransfer.files, value: '' } });
+      }
+    });
+  }
 }
 
 function showLoading(show, message = "Analyzing Dataset...") {
@@ -171,9 +523,13 @@ function showLoading(show, message = "Analyzing Dataset...") {
 
 // Upload file to FastAPI backend
 async function handleFileUpload(file) {
-  if (!requireAuth()) return;
-  if (!file.name.endsWith('.csv')) {
-    alert("Please select a valid CSV file.");
+  if (!requireAuth(() => handleFileUpload(file))) return;
+  if (!file.name.toLowerCase().endsWith('.csv')) {
+    showToast("Please select a valid CSV file.", "error");
+    return;
+  }
+  if (file.size > 45 * 1024 * 1024) {
+    showToast("File exceeds 45 MB limit for server processing. Split or sample the CSV first.", "error");
     return;
   }
   showLoading(true, `Uploading & Profiling ${file.name}...`);
@@ -181,7 +537,7 @@ async function handleFileUpload(file) {
   formData.append('file', file);
 
   try {
-    const res = await fetch(apiUrl('/api/upload'), {
+    const res = await authFetch('/api/upload', {
       method: 'POST',
       body: formData
     });
@@ -192,25 +548,27 @@ async function handleFileUpload(file) {
     activeSourceState = { type: 'file', file: file, sampleName: null, csvData: null };
     renderAppWithData(result.filename, result.data);
   } catch (err) {
-    alert("Error processing CSV: " + err.message);
+    showToast("Error processing CSV: " + err.message, "error");
   } finally {
+    const fi = document.getElementById('fileUploadInput');
+    if (fi) fi.value = '';
     showLoading(false);
   }
 }
 
 // Load sample dataset
 async function loadSample(sampleName) {
-  if (!requireAuth()) return;
-  showLoading(true, `Loading demo dataset...`);
+  if (!requireAuth(() => loadSample(sampleName))) return;
+  showLoading(true, `Loading benchmark dataset...`);
   try {
-    const res = await fetch(apiUrl(`/api/sample/${sampleName}`));
+    const res = await authFetch(`/api/sample/${sampleName}`);
     const result = await parseApiJson(res);
     if (!res.ok) throw new Error(result.detail || "Failed to load sample");
     activeSessionId = result.session_id || null;
     activeSourceState = { type: 'sample', file: null, sampleName: sampleName, csvData: null };
     renderAppWithData(result.filename, result.data);
   } catch (err) {
-    console.error("Error loading sample:", err);
+    showToast("Error loading sample: " + err.message, "error");
   } finally {
     showLoading(false);
   }
@@ -229,7 +587,7 @@ async function onTargetChanged() {
   }
 
   try {
-    let res = await fetch(apiUrl('/api/reanalyze'), {
+    let res = await authFetch('/api/reanalyze', {
       method: 'POST',
       body: formData
     });
@@ -244,14 +602,14 @@ async function onTargetChanged() {
       } else if (activeSourceState.type === 'csv' && activeSourceState.csvData) {
         retryData.append('csv_data', activeSourceState.csvData);
       }
-      res = await fetch(apiUrl('/api/reanalyze'), { method: 'POST', body: retryData });
+      res = await authFetch('/api/reanalyze', { method: 'POST', body: retryData });
     }
     const result = await parseApiJson(res);
     if (!res.ok) throw new Error(result.detail || "Reanalysis failed");
     if (result.session_id) activeSessionId = result.session_id;
     renderAppWithData(result.filename, result.data);
   } catch (err) {
-    alert("Reanalysis error: " + err.message);
+    showToast("Reanalysis error: " + err.message, "error");
   } finally {
     showLoading(false);
   }
@@ -290,34 +648,14 @@ function renderAppWithData(filename, data) {
     recordAnalysisInHistory(filename, data);
   }
 
-  // Hide home landing screen and ALL full-page workspace sections completely
-  const heroState = document.getElementById('heroUploadState');
-  const edaSection = document.getElementById('fullPageEdaSection');
-  const synthSection = document.getElementById('fullPageSynthesizerSection');
-  const readinessSection = document.getElementById('fullPageReadinessSection');
-  const preprocessSection = document.getElementById('fullPagePreprocessSection');
-  const preprocessResultsSection = document.getElementById('fullPagePreprocessResultsSection');
-  const profileSection = document.getElementById('fullPageProfileSection');
-  const dashboardState = document.getElementById('dashboardState');
-
-  if (heroState) heroState.classList.add('hidden');
-  if (edaSection) edaSection.classList.add('hidden');
-  if (synthSection) synthSection.classList.add('hidden');
-  if (readinessSection) readinessSection.classList.add('hidden');
-  if (preprocessSection) preprocessSection.classList.add('hidden');
-  if (preprocessResultsSection) preprocessResultsSection.classList.add('hidden');
-  if (profileSection) profileSection.classList.add('hidden');
-
-  // Display the clean, dedicated Analysis Dashboard
-  if (dashboardState) dashboardState.classList.remove('hidden');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (window.lucide) lucide.createIcons();
+  // Display the clean, dedicated Analysis Dashboard and record navigation history
+  activateView('dashboard');
   
-  // Header badge
+  // Header badge (shown on sm+ screens so mobile header stays uncrowded)
   const badge = document.getElementById('activeFileBadge');
   if (badge) {
-    badge.classList.remove('hidden');
-    badge.classList.add('flex');
+    badge.classList.add('hidden', 'sm:flex');
+    badge.classList.remove('flex');
   }
   const nameEl = document.getElementById('activeFileName');
   if (nameEl) nameEl.textContent = filename;
@@ -369,7 +707,9 @@ function renderAppWithData(filename, data) {
   // Render Tab 3: Raw Table
   renderRawTable(data);
 
-  lucide.createIcons();
+  if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+    lucide.createIcons();
+  }
 }
 
 // =========================================================
@@ -427,10 +767,10 @@ function renderPart1Investigations(data) {
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td class="font-medium text-gray-900">${col}</td>
-      <td><span class="text-xs text-gray-700 bg-gray-100 px-2 py-0.5 rounded">${t}</span></td>
-      <td class="text-gray-600">${prep}</td>
-      <td class="text-gray-600">${compat}</td>
+      <td class="font-medium text-gray-900">${escapeHtml(col)}</td>
+      <td><span class="text-xs text-gray-700 bg-gray-100 px-2 py-0.5 rounded">${escapeHtml(t)}</span></td>
+      <td class="text-gray-600">${escapeHtml(prep)}</td>
+      <td class="text-gray-600">${escapeHtml(compat)}</td>
     `;
     dtypeBody.appendChild(tr);
   });
@@ -447,15 +787,15 @@ function renderPart1Investigations(data) {
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td class="font-medium text-gray-900">${item.column}</td>
+      <td class="font-medium text-gray-900">${escapeHtml(item.column)}</td>
       <td class="text-gray-700 font-mono text-xs">${item.missing_count}</td>
       <td class="font-medium text-xs ${item.missing_percentage > 0 ? 'text-gray-900 font-bold' : 'text-gray-400'}">${item.missing_percentage}%</td>
       <td>
         <div class="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
-          <div class="h-full ${item.missing_percentage > 20 ? 'bg-gray-800' : 'bg-gray-500'}" style="width: ${Math.max(item.missing_percentage, 0)}%"></div>
+          <div class="h-full ${item.missing_percentage > 20 ? 'bg-gray-800' : 'bg-gray-500'}" style="width: ${Math.min(100, Math.max(Number(item.missing_percentage) || 0, 0))}%"></div>
         </div>
       </td>
-      <td class="text-xs text-gray-600">${rec}</td>
+      <td class="text-xs text-gray-600">${escapeHtml(rec)}</td>
     `;
     missingBody.appendChild(tr);
   });
@@ -471,7 +811,7 @@ function renderPart1Investigations(data) {
       <div class="text-xl font-bold text-gray-900 mt-1">
         ${inv.duplicate_records.exact_duplicates} (${inv.duplicate_records.exact_duplicate_pct}%)
       </div>
-      <div class="text-xs text-gray-600 mt-1.5">${inv.duplicate_records.recommendation}</div>
+      <div class="text-xs text-gray-600 mt-1.5">${escapeHtml(inv.duplicate_records.recommendation)}</div>
     </div>
     <div class="flex-1 p-3.5 rounded border border-gray-200 bg-gray-50/50">
       <div class="text-xs text-gray-500 font-medium">Partial Overlaps</div>
@@ -486,7 +826,7 @@ function renderPart1Investigations(data) {
   inv.statistical_summary.forEach(s => {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td class="font-sans font-medium text-gray-900">${s.column}</td>
+      <td class="font-sans font-medium text-gray-900">${escapeHtml(s.column)}</td>
       <td>${s.count}</td>
       <td class="font-semibold text-gray-900">${s.mean}</td>
       <td class="text-gray-500">${s.std}</td>
@@ -507,11 +847,11 @@ function renderPart1Investigations(data) {
   inv.cardinality.forEach(c => {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td class="font-medium text-gray-900">${c.column}</td>
+      <td class="font-medium text-gray-900">${escapeHtml(c.column)}</td>
       <td class="font-mono text-xs text-gray-700">${c.unique_count}</td>
       <td class="font-mono text-xs text-gray-700">${(c.uniqueness_ratio * 100).toFixed(1)}%</td>
-      <td><span class="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded">${c.type_classification}</span></td>
-      <td class="text-gray-500 text-xs font-mono max-w-xs truncate">${c.sample_values.join(', ')}</td>
+      <td><span class="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded">${escapeHtml(c.type_classification)}</span></td>
+      <td class="text-gray-500 text-xs font-mono max-w-xs truncate">${escapeHtml(c.sample_values.join(', '))}</td>
     `;
     cardBody.appendChild(tr);
   });
@@ -524,7 +864,7 @@ function renderPart1Investigations(data) {
     tInfo.classes.forEach(cls => {
       classHtml += `
         <div class="p-3 rounded border border-gray-200 bg-gray-50/50 flex items-center justify-between">
-          <span class="font-medium text-gray-900 text-sm">${cls.class}</span>
+          <span class="font-medium text-gray-900 text-sm">${escapeHtml(cls.class)}</span>
           <div class="text-right">
             <span class="font-bold text-gray-900 text-sm">${cls.count}</span>
             <span class="text-xs text-gray-500 ml-1">(${cls.percentage}%)</span>
@@ -535,12 +875,12 @@ function renderPart1Investigations(data) {
     targetBody.innerHTML = `
       <div class="space-y-3">
         <div class="flex items-center justify-between">
-          <div class="text-xs text-gray-700 font-medium">Target: <strong class="text-gray-900">${tInfo.column}</strong></div>
+          <div class="text-xs text-gray-700 font-medium">Target: <strong class="text-gray-900">${escapeHtml(tInfo.column)}</strong></div>
           <span class="text-xs font-medium ${tInfo.is_imbalanced ? 'text-amber-700' : 'text-gray-700'}">
             ${tInfo.is_imbalanced ? 'Imbalanced Classes' : 'Balanced Distribution'}
           </span>
         </div>
-        <p class="text-xs text-gray-600">${tInfo.recommendation}</p>
+        <p class="text-xs text-gray-600">${escapeHtml(tInfo.recommendation)}</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 mt-2">
           ${classHtml}
         </div>
@@ -551,7 +891,7 @@ function renderPart1Investigations(data) {
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div class="p-3 rounded border border-gray-200 bg-gray-50/50">
           <div class="text-xs text-gray-500 font-medium">Target Feature</div>
-          <div class="text-lg font-bold text-gray-900 mt-1">${tInfo.column}</div>
+          <div class="text-lg font-bold text-gray-900 mt-1">${escapeHtml(tInfo.column)}</div>
           <div class="text-xs text-gray-500 mt-0.5">Continuous Regression</div>
         </div>
         <div class="p-3 rounded border border-gray-200 bg-gray-50/50">
@@ -584,13 +924,13 @@ function renderPart1Investigations(data) {
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td class="font-medium text-gray-900">${o.column}</td>
+      <td class="font-medium text-gray-900">${escapeHtml(o.column)}</td>
       <td class="font-mono text-xs text-gray-700">${o.outlier_count}</td>
       <td class="font-mono text-xs text-gray-700 font-bold">${o.outlier_pct}%</td>
       <td class="text-gray-600 font-mono text-xs">${o.lower_bound}</td>
       <td class="text-gray-600 font-mono text-xs">${o.upper_bound}</td>
-      <td><span class="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded">${o.severity}</span></td>
-      <td class="text-xs text-gray-600 font-sans">${treat}</td>
+      <td><span class="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded">${escapeHtml(o.severity)}</span></td>
+      <td class="text-xs text-gray-600 font-sans">${escapeHtml(treat)}</td>
     `;
     outBody.appendChild(tr);
   });
@@ -604,7 +944,7 @@ function renderPart1Investigations(data) {
     let pairCardsHtml = pairs.slice(0, 6).map(p => `
       <div class="p-2.5 rounded border border-gray-200 bg-gray-50/50 flex items-center justify-between">
         <div>
-          <div class="text-xs font-semibold text-gray-900">${p.feature_1} & ${p.feature_2}</div>
+          <div class="text-xs font-semibold text-gray-900">${escapeHtml(p.feature_1)} &amp; ${escapeHtml(p.feature_2)}</div>
           <div class="text-[11px] text-gray-500">${Math.abs(p.correlation) > 0.7 ? 'Strong correlation' : 'Moderate correlation'}</div>
         </div>
         <div class="font-mono font-bold text-xs text-gray-900">${p.correlation > 0 ? '+' : ''}${p.correlation}</div>
@@ -644,10 +984,10 @@ function renderPart1Investigations(data) {
       return `
         <div class="p-3 rounded border border-gray-200 bg-gray-50 flex items-start justify-between">
           <div>
-            <div class="text-xs font-semibold text-gray-900">${iss.type} (${iss.column})</div>
-            <p class="text-xs text-gray-600 mt-0.5">${iss.description}</p>
+            <div class="text-xs font-semibold text-gray-900">${escapeHtml(iss.type)} (${escapeHtml(iss.column)})</div>
+            <p class="text-xs text-gray-600 mt-0.5">${escapeHtml(iss.description)}</p>
           </div>
-          <span class="text-[11px] font-medium text-gray-700 bg-white border border-gray-200 px-2 py-0.5 rounded ml-3 shrink-0">${iss.severity}</span>
+          <span class="text-[11px] font-medium text-gray-700 bg-white border border-gray-200 px-2 py-0.5 rounded ml-3 shrink-0">${escapeHtml(iss.severity)}</span>
         </div>
       `;
     }).join('');
@@ -927,17 +1267,17 @@ function renderCorrelationHeatmap() {
   
   tableHtml += `<tr><th></th>`;
   cols.forEach(c => {
-    tableHtml += `<th class="px-2.5 py-1.5 text-gray-600 font-medium text-center truncate max-w-[85px]">${c.slice(0, 8)}</th>`;
+    tableHtml += `<th class="px-2.5 py-1.5 text-gray-600 font-medium text-center truncate max-w-[85px]">${escapeHtml(c.slice(0, 8))}</th>`;
   });
   tableHtml += `</tr>`;
 
   for (let r = 0; r < n; r++) {
-    tableHtml += `<tr><th class="px-2.5 py-1.5 text-gray-600 font-medium text-right truncate max-w-[90px]">${cols[r].slice(0, 8)}</th>`;
+    tableHtml += `<tr><th class="px-2.5 py-1.5 text-gray-600 font-medium text-right truncate max-w-[90px]">${escapeHtml(cols[r].slice(0, 8))}</th>`;
     for (let c = 0; c < n; c++) {
       const val = h.matrix[r][c];
       const bg = getSaaSCorrColor(val);
       const txtColor = Math.abs(val) > 0.45 ? '#ffffff' : '#111827';
-      tableHtml += `<td class="p-2 text-center font-medium rounded-xs" style="background-color: ${bg}; color: ${txtColor};" title="${cols[r]} vs ${cols[c]}: ${val}">${val.toFixed(2)}</td>`;
+      tableHtml += `<td class="p-2 text-center font-medium rounded-xs" style="background-color: ${bg}; color: ${txtColor};" title="${escapeHtml(cols[r])} vs ${escapeHtml(cols[c])}: ${val}">${val.toFixed(2)}</td>`;
     }
     tableHtml += `</tr>`;
   }
@@ -1075,7 +1415,7 @@ function renderPairplotGrid() {
       const cid = `pair_c_${r}_${c}`;
       gridHtml += `
         <div class="h-28 rounded bg-white border border-gray-200 p-1 flex flex-col justify-between">
-          <div class="text-[9px] font-mono text-gray-500 truncate">${cols[r].slice(0,6)} / ${cols[c].slice(0,6)}</div>
+          <div class="text-[9px] font-mono text-gray-500 truncate">${escapeHtml(cols[r].slice(0,6))} / ${escapeHtml(cols[c].slice(0,6))}</div>
           <div class="relative h-20 w-full">
             <canvas id="${cid}"></canvas>
           </div>
@@ -1171,7 +1511,7 @@ function renderFeatVsTargetChart() {
     });
 
     document.getElementById('featVsTargetFooter').innerHTML = `
-      <span>Feature: <strong class="text-gray-900">${feat}</strong></span>
+      <span>Feature: <strong class="text-gray-900">${escapeHtml(feat)}</strong></span>
       <span>Distribution grouped across target classes</span>
     `;
   } else {
@@ -1197,7 +1537,7 @@ function renderFeatVsTargetChart() {
     });
 
     document.getElementById('featVsTargetFooter').innerHTML = `
-      <span>Relationship: <strong class="text-gray-900">${feat} vs ${fvt.target}</strong></span>
+      <span>Relationship: <strong class="text-gray-900">${escapeHtml(feat)} vs ${escapeHtml(fvt.target)}</strong></span>
       <span>Continuous bivariate distribution</span>
     `;
   }
@@ -1248,7 +1588,7 @@ function renderTimeSeriesChart() {
 
   document.getElementById('tsFooter').innerHTML = `
     <span>Observations: <strong class="text-gray-900">${ts.series.length}</strong></span>
-    <span>Feature: <strong class="text-gray-900">${ts.value_column}</strong></span>
+    <span>Feature: <strong class="text-gray-900">${escapeHtml(ts.value_column)}</strong></span>
   `;
 }
 
@@ -1259,13 +1599,13 @@ function renderRawTable(data) {
   const header = document.getElementById('rawTableHeader');
   const body = document.getElementById('rawTableBody');
 
-  header.innerHTML = '<tr>' + data.all_columns.map(c => `<th class="whitespace-nowrap">${c}</th>`).join('') + '</tr>';
+  header.innerHTML = '<tr>' + data.all_columns.map(c => `<th class="whitespace-nowrap">${escapeHtml(c)}</th>`).join('') + '</tr>';
 
   body.innerHTML = data.raw_preview.map(row => {
     return '<tr>' + data.all_columns.map(c => {
       const val = row[c];
       const isNull = val === null || val === undefined;
-      return `<td class="font-mono text-xs whitespace-nowrap ${isNull ? 'text-red-700 italic font-semibold' : 'text-gray-800'}">${isNull ? 'null' : val}</td>`;
+      return `<td class="font-mono text-xs whitespace-nowrap ${isNull ? 'text-red-700 italic font-semibold' : 'text-gray-800'}">${isNull ? 'null' : escapeHtml(val)}</td>`;
     }).join('') + '</tr>';
   }).join('');
 }
@@ -1283,77 +1623,21 @@ function downloadCleanReport() {
 // MULTI-FEATURE FULL-PAGE ROUTING & NAVIGATION
 // =========================================================
 function navigateToFeaturePage(featureId) {
-  if (!requireAuth()) return;
-
-  const heroState = document.getElementById('heroUploadState');
-  const dashboardState = document.getElementById('dashboardState');
-  const edaSection = document.getElementById('fullPageEdaSection');
-  const synthSection = document.getElementById('fullPageSynthesizerSection');
-  const readinessSection = document.getElementById('fullPageReadinessSection');
-  const preprocessSection = document.getElementById('fullPagePreprocessSection');
-  const preprocessResultsSection = document.getElementById('fullPagePreprocessResultsSection');
-  const profileSection = document.getElementById('fullPageProfileSection');
-
-  // Hide landing hero and active analysis dashboard
-  if (heroState) heroState.classList.add('hidden');
-  if (dashboardState) dashboardState.classList.add('hidden');
-
-  // Hide all full-page sections first
-  if (edaSection) edaSection.classList.add('hidden');
-  if (synthSection) synthSection.classList.add('hidden');
-  if (readinessSection) readinessSection.classList.add('hidden');
-  if (preprocessSection) preprocessSection.classList.add('hidden');
-  if (preprocessResultsSection) preprocessResultsSection.classList.add('hidden');
-  if (profileSection) profileSection.classList.add('hidden');
-
-  if (featureId === 'eda') {
-    if (edaSection) edaSection.classList.remove('hidden');
-  } else if (featureId === 'synthesizer') {
-    if (synthSection) synthSection.classList.remove('hidden');
-  } else if (featureId === 'preprocess' || featureId === 'readiness') {
-    if (preprocessSection) preprocessSection.classList.remove('hidden');
-    else if (readinessSection) readinessSection.classList.remove('hidden');
-  } else if (featureId === 'preprocess_results') {
-    if (preprocessResultsSection) preprocessResultsSection.classList.remove('hidden');
-  } else if (featureId === 'profile') {
-    if (profileSection) profileSection.classList.remove('hidden');
+  dismissSplashScreen();
+  const normalized = (featureId === 'readiness') ? 'preprocess' : featureId;
+  if (normalized === 'profile' && !requireAuth(() => navigateToFeaturePage('profile'))) {
+    return;
   }
-
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  lucide.createIcons();
+  activateView(normalized);
 }
 
-// Return to clean Home landing view from any full page
+// Return to clean Workspace Hub view from any full page
 function returnToHome() {
-  const dashboardState = document.getElementById('dashboardState');
-  const heroUploadState = document.getElementById('heroUploadState');
-  const activeFileBadge = document.getElementById('activeFileBadge');
+  dismissSplashScreen();
   const fileInput = document.getElementById('fileUploadInput');
-  const edaSection = document.getElementById('fullPageEdaSection');
-  const synthSection = document.getElementById('fullPageSynthesizerSection');
-  const readinessSection = document.getElementById('fullPageReadinessSection');
-  const preprocessSection = document.getElementById('fullPagePreprocessSection');
-  const preprocessResultsSection = document.getElementById('fullPagePreprocessResultsSection');
-  const profileSection = document.getElementById('fullPageProfileSection');
-
-  if (dashboardState) dashboardState.classList.add('hidden');
-  if (edaSection) edaSection.classList.add('hidden');
-  if (synthSection) synthSection.classList.add('hidden');
-  if (readinessSection) readinessSection.classList.add('hidden');
-  if (preprocessSection) preprocessSection.classList.add('hidden');
-  if (preprocessResultsSection) preprocessResultsSection.classList.add('hidden');
-  if (profileSection) profileSection.classList.add('hidden');
-
-  if (heroUploadState) heroUploadState.classList.remove('hidden');
-  if (activeFileBadge) {
-    activeFileBadge.classList.add('hidden');
-    activeFileBadge.classList.remove('flex');
-  }
   if (fileInput) fileInput.value = '';
   if (typeof switchMainTab === 'function') switchMainTab('investigations');
-
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  lucide.createIcons();
+  activateView('hub');
 }
 
 // =========================================================
@@ -1380,6 +1664,7 @@ function handleFullSynthFilesSelected(event) {
   if (!input.files || input.files.length === 0) return;
 
   fullSelectedFiles = Array.from(input.files);
+  input.value = '';
   renderSelectedFilesList();
 }
 
@@ -1399,12 +1684,12 @@ function renderSelectedFilesList() {
   }
 
   container.innerHTML = fullSelectedFiles.map((file, idx) => {
-    const ext = file.name.split('.').pop().toUpperCase();
+    const ext = escapeHtml(file.name.split('.').pop().toUpperCase());
     const sizeKb = (file.size / 1024).toFixed(1);
     return `
       <div class="inline-flex items-center space-x-2 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-gray-50 text-xs">
         <span class="font-bold text-[10px] px-1.5 py-0.5 rounded bg-gray-200 text-gray-800">${ext}</span>
-        <span class="font-medium text-gray-900 max-w-[150px] truncate">${file.name}</span>
+        <span class="font-medium text-gray-900 max-w-[150px] truncate">${escapeHtml(file.name)}</span>
         <span class="text-gray-400 font-mono text-[10px]">(${sizeKb} KB)</span>
         <button type="button" onclick="removeSelectedFile(${idx})" class="text-gray-400 hover:text-red-600 transition ml-1">
           <i data-lucide="x" class="w-3.5 h-3.5"></i>
@@ -1413,7 +1698,9 @@ function renderSelectedFilesList() {
     `;
   }).join('');
 
-  lucide.createIcons();
+  if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+    lucide.createIcons();
+  }
 }
 
 function removeSelectedFile(index) {
@@ -1431,7 +1718,26 @@ async function executeFullSynthesis() {
   const successBox = document.getElementById('fullSynthSuccessBox');
 
   if (fullSelectedFiles.length === 0) {
-    errBox.textContent = "Please select at least one file (PDF, JSON, Excel, TXT, or CSV) to synthesize.";
+    errBox.textContent = "Please select at least one file (PDF, DOCX, JSON, Excel, TXT, or CSV) to synthesize.";
+    errBox.classList.remove('hidden');
+    return;
+  }
+  if (fullSelectedFiles.length > 10) {
+    errBox.textContent = "Maximum 10 files allowed per synthesis batch.";
+    errBox.classList.remove('hidden');
+    return;
+  }
+  let totalBatchSize = 0;
+  for (const f of fullSelectedFiles) {
+    if (f.size > 15 * 1024 * 1024) {
+      errBox.textContent = `File "${f.name}" exceeds the 15 MB per-file synthesis limit.`;
+      errBox.classList.remove('hidden');
+      return;
+    }
+    totalBatchSize += f.size;
+  }
+  if (totalBatchSize > 30 * 1024 * 1024) {
+    errBox.textContent = "Total batch size exceeds 30 MB limit.";
     errBox.classList.remove('hidden');
     return;
   }
@@ -1466,7 +1772,7 @@ async function executeFullSynthesis() {
   formData.append('auto_visualize', autoViz);
 
   try {
-    const res = await fetch(apiUrl('/api/synthesize'), {
+    const res = await authFetch('/api/synthesize', {
       method: 'POST',
       body: formData
     });
@@ -1565,7 +1871,9 @@ async function executeFullSynthesis() {
       }
 
       successBox.classList.remove('hidden');
-      lucide.createIcons();
+      if (typeof lucide !== 'undefined' && lucide && typeof lucide.createIcons === 'function') {
+        lucide.createIcons();
+      }
     }
 
     // Only jump directly to EDA visualizer if user explicitly checked auto-visualize
@@ -1842,41 +2150,48 @@ function handlePreprocessFileSelected(event) {
   if (!input.files || input.files.length === 0) return;
 
   preprocessSelectedFile = input.files[0];
+  input.value = '';
+  if (preprocessSelectedFile.size > 45 * 1024 * 1024) {
+    showToast("CSV exceeds 45 MB limit for server preprocessing.", "error");
+    input.value = '';
+    preprocessSelectedFile = null;
+    return;
+  }
   const display = document.getElementById('preprocessFileDisplay');
   if (display) {
     const sizeKb = (preprocessSelectedFile.size / 1024).toFixed(1);
     display.innerHTML = `
-      <span class="font-bold text-gray-900">${preprocessSelectedFile.name}</span>
+      <span class="font-bold text-gray-900">${escapeHtml(preprocessSelectedFile.name)}</span>
       <span class="text-xs text-gray-500 font-mono">(${sizeKb} KB)</span>
-      <span class="text-xs text-green-600 font-semibold block mt-1">Ready for automated preprocessing & ML analysis</span>
+      <span class="text-xs text-gray-600 font-medium block mt-1">Ready for automated preprocessing &amp; ML analysis</span>
     `;
   }
 }
 
 async function executePreprocessDemo(sampleName) {
-  if (!requireAuth()) return;
+  if (!requireAuth(() => executePreprocessDemo(sampleName))) return;
   navigateToFeaturePage('preprocess');
 
   const display = document.getElementById('preprocessFileDisplay');
   if (display) {
-    const label = sampleName === 'customer_churn' ? 'Customer Churn (Classification Demo)' : 'California Housing (Regression Demo)';
+    const label = sampleName === 'customer_churn' ? 'Customer Churn (Classification Demo)' : 'Housing Prices (Regression Demo)';
     display.innerHTML = `
-      <span class="font-bold text-gray-900">${label}</span>
-      <span class="text-xs text-blue-600 font-semibold block mt-1">Demo dataset loaded & ready</span>
+      <span class="font-bold text-gray-900">${escapeHtml(label)}</span>
+      <span class="text-xs text-[#0f4c81] font-semibold block mt-1">Demo dataset loaded &amp; ready</span>
     `;
   }
   preprocessSelectedFile = null;
 
   const targetInput = document.getElementById('preprocessTargetInput');
   if (targetInput) {
-    targetInput.value = sampleName === 'customer_churn' ? 'Churn' : 'median_house_value';
+    targetInput.value = sampleName === 'customer_churn' ? 'Churn' : 'SalePrice';
   }
 
   await executePreprocessing(sampleName);
 }
 
 async function executePreprocessing(sampleName = null) {
-  if (!requireAuth()) return;
+  if (!requireAuth(() => executePreprocessing(sampleName))) return;
 
   const targetInput = document.getElementById('preprocessTargetInput');
   const targetCol = targetInput ? targetInput.value.trim() : "";
@@ -1919,7 +2234,7 @@ async function executePreprocessing(sampleName = null) {
   }
 
   try {
-    const res = await fetch(apiUrl('/api/preprocess'), {
+    const res = await authFetch('/api/preprocess', {
       method: 'POST',
       body: formData
     });
@@ -2009,7 +2324,7 @@ function renderPreprocessResults(result) {
       actionsContainer.innerHTML = actions.map(action => `
         <div class="flex items-start space-x-2 text-xs text-gray-700 bg-gray-50 p-2.5 rounded-lg border border-gray-100">
           <i data-lucide="check" class="w-4 h-4 text-gray-600 shrink-0 mt-0.5"></i>
-          <span class="leading-relaxed">${action}</span>
+          <span class="leading-relaxed">${escapeHtml(action)}</span>
         </div>
       `).join('');
     }
@@ -2030,36 +2345,36 @@ function renderPreprocessResults(result) {
     if (primary.hyperparameters) {
       if (typeof primary.hyperparameters === 'string') {
         primaryHyperHtml = primary.hyperparameters.split(',').map(item => `
-          <span class="text-[10px] bg-white border border-blue-200 text-blue-900 px-1.5 py-0.5 rounded font-mono">${item.trim()}</span>
+          <span class="text-[10px] bg-white border border-gray-300 text-gray-800 px-1.5 py-0.5 rounded font-mono">${escapeHtml(item.trim())}</span>
         `).join('');
       } else if (typeof primary.hyperparameters === 'object') {
         primaryHyperHtml = Object.entries(primary.hyperparameters).map(([k, v]) => `
-          <span class="text-[10px] bg-white border border-blue-200 text-blue-900 px-1.5 py-0.5 rounded font-mono">${k}: ${v}</span>
+          <span class="text-[10px] bg-white border border-gray-300 text-gray-800 px-1.5 py-0.5 rounded font-mono">${escapeHtml(k)}: ${escapeHtml(v)}</span>
         `).join('');
       }
     }
 
     cardsGrid.innerHTML = `
       <!-- 1. Primary Model Card -->
-      <div class="border border-blue-200 bg-blue-50/20 rounded-xl p-5 flex flex-col justify-between shadow-2xs">
+      <div class="border border-[#0c0d0f] bg-white rounded-md p-5 flex flex-col justify-between shadow-2xs">
         <div>
           <div class="flex items-center justify-between mb-3">
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 uppercase tracking-wider">Top Recommendation</span>
-            <span class="text-[11px] text-gray-500 font-mono">${primary.type || 'Ensemble'}</span>
+            <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-[#0c0d0f] text-white uppercase tracking-wider">Primary</span>
+            <span class="text-[11px] text-gray-500 font-mono">${escapeHtml(primary.type || 'Ensemble')}</span>
           </div>
-          <h5 class="text-base font-bold text-gray-900 mb-2">${primary.name}</h5>
-          <p class="text-xs text-gray-600 leading-relaxed mb-4">${primary.rationale || primary.why || ''}</p>
+          <h5 class="text-base font-bold text-gray-900 mb-2">${escapeHtml(primary.name)}</h5>
+          <p class="text-xs text-gray-600 leading-relaxed mb-4">${escapeHtml(primary.rationale || primary.why || '')}</p>
           ${primary.strengths && primary.strengths.length > 0 ? `
             <div class="mb-3">
               <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">Key Strengths</span>
               <ul class="text-[11px] text-gray-600 space-y-1 list-disc list-inside">
-                ${primary.strengths.map(s => `<li>${s}</li>`).join('')}
+                ${primary.strengths.map(s => `<li>${escapeHtml(s)}</li>`).join('')}
               </ul>
             </div>
           ` : ''}
         </div>
         ${primaryHyperHtml ? `
-          <div class="pt-3 border-t border-blue-100 mt-2">
+          <div class="pt-3 border-t border-gray-200 mt-2">
             <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1.5">Suggested Hyperparameters</span>
             <div class="flex flex-wrap gap-1">
               ${primaryHyperHtml}
@@ -2069,14 +2384,14 @@ function renderPreprocessResults(result) {
       </div>
 
       <!-- 2. Baseline Model Card -->
-      <div class="border border-gray-200 bg-gray-50/40 rounded-xl p-5 flex flex-col justify-between shadow-2xs">
+      <div class="border border-gray-200 bg-gray-50/40 rounded-md p-5 flex flex-col justify-between shadow-2xs">
         <div>
           <div class="flex items-center justify-between mb-3">
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-800 uppercase tracking-wider">Fast Baseline</span>
-            <span class="text-[11px] text-gray-500 font-mono">${baseline.type || 'Linear'}</span>
+            <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-gray-200 text-gray-800 uppercase tracking-wider">Fast Baseline</span>
+            <span class="text-[11px] text-gray-500 font-mono">${escapeHtml(baseline.type || 'Linear')}</span>
           </div>
-          <h5 class="text-base font-bold text-gray-900 mb-2">${baseline.name}</h5>
-          <p class="text-xs text-gray-600 leading-relaxed mb-4">${baseline.rationale || baseline.why || ''}</p>
+          <h5 class="text-base font-bold text-gray-900 mb-2">${escapeHtml(baseline.name)}</h5>
+          <p class="text-xs text-gray-600 leading-relaxed mb-4">${escapeHtml(baseline.rationale || baseline.why || '')}</p>
         </div>
         <div class="pt-3 border-t border-gray-200 mt-2 text-[11px] text-gray-500">
           Ideal for fast iteration benchmark and latency-sensitive deployments.
@@ -2084,16 +2399,16 @@ function renderPreprocessResults(result) {
       </div>
 
       <!-- 3. Interpretable Model Card -->
-      <div class="border border-purple-200 bg-purple-50/20 rounded-xl p-5 flex flex-col justify-between shadow-2xs">
+      <div class="border border-gray-200 bg-white rounded-md p-5 flex flex-col justify-between shadow-2xs">
         <div>
           <div class="flex items-center justify-between mb-3">
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 uppercase tracking-wider">Explainable</span>
-            <span class="text-[11px] text-gray-500 font-mono">${interp.type || 'Rule-Based'}</span>
+            <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-gray-100 border border-gray-200 text-gray-800 uppercase tracking-wider">Explainable</span>
+            <span class="text-[11px] text-gray-500 font-mono">${escapeHtml(interp.type || 'Rule-Based')}</span>
           </div>
-          <h5 class="text-base font-bold text-gray-900 mb-2">${interp.name}</h5>
-          <p class="text-xs text-gray-600 leading-relaxed mb-4">${interp.rationale || interp.why || ''}</p>
+          <h5 class="text-base font-bold text-gray-900 mb-2">${escapeHtml(interp.name)}</h5>
+          <p class="text-xs text-gray-600 leading-relaxed mb-4">${escapeHtml(interp.rationale || interp.why || '')}</p>
         </div>
-        <div class="pt-3 border-t border-purple-100 mt-2 text-[11px] text-gray-500">
+        <div class="pt-3 border-t border-gray-200 mt-2 text-[11px] text-gray-500">
           Provides feature attributions and transparent decision boundaries for stakeholders.
         </div>
       </div>
@@ -2111,8 +2426,8 @@ function renderPreprocessResults(result) {
     const metrics = recs.recommended_metrics || ["Accuracy", "ROC-AUC", "F1-Score"];
     metricsContainer.innerHTML = metrics.map(m => {
       const label = (typeof m === 'object' && m && m.metric) ? m.metric : String(m);
-      const titleAttr = (typeof m === 'object' && m && m.purpose) ? ` title="${m.purpose}"` : '';
-      return `<span class="text-[11px] font-semibold bg-white border border-gray-200 text-gray-700 px-2 py-0.5 rounded-md font-mono"${titleAttr}>${label}</span>`;
+      const titleAttr = (typeof m === 'object' && m && m.purpose) ? ` title="${escapeHtml(m.purpose)}"` : '';
+      return `<span class="text-[11px] font-semibold bg-white border border-gray-200 text-gray-700 px-2 py-0.5 rounded font-mono"${titleAttr}>${escapeHtml(label)}</span>`;
     }).join('');
   }
 
@@ -2124,30 +2439,12 @@ function renderPreprocessResults(result) {
       "Check correlation matrix in EDA Visualizer to prune collinear pairs.",
       "Consider Target Encoding or Frequency Encoding for remaining high-cardinality nominals."
     ];
-    tipsContainer.innerHTML = tips.map(t => `<li>${t}</li>`).join('');
+    tipsContainer.innerHTML = tips.map(t => `<li>${escapeHtml(t)}</li>`).join('');
   }
 
-  // Hide all other screens and display the dedicated full-screen results page
-  const heroState = document.getElementById('heroUploadState');
-  const edaSection = document.getElementById('fullPageEdaSection');
-  const synthSection = document.getElementById('fullPageSynthesizerSection');
-  const preprocessSection = document.getElementById('fullPagePreprocessSection');
-  const profileSection = document.getElementById('fullPageProfileSection');
-  const dashboardState = document.getElementById('dashboardState');
-  const resultsSection = document.getElementById('fullPagePreprocessResultsSection');
-
-  if (heroState) heroState.classList.add('hidden');
-  if (edaSection) edaSection.classList.add('hidden');
-  if (synthSection) synthSection.classList.add('hidden');
-  if (preprocessSection) preprocessSection.classList.add('hidden');
-  if (profileSection) profileSection.classList.add('hidden');
-  if (dashboardState) dashboardState.classList.add('hidden');
-
-  if (resultsSection) resultsSection.classList.remove('hidden');
+  // Display the dedicated full-screen Preprocessor Results page with back stack support
   if (container) container.classList.remove('hidden');
-
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (window.lucide) lucide.createIcons();
+  activateView('preprocess_results');
 }
 
 function downloadPreprocessedCSV() {

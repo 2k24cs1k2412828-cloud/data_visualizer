@@ -21,6 +21,23 @@ const db = firebase.firestore();
 
 let currentUserProfile = null;
 
+function escapeAuthHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeAvatarUrl(url) {
+  const s = String(url ?? '').trim();
+  if (s.startsWith('https://') || s.startsWith('data:image/')) {
+    return escapeAuthHtml(s);
+  }
+  return '';
+}
+
 // Auth State Listener
 auth.onAuthStateChanged(async (user) => {
   if (user) {
@@ -33,11 +50,16 @@ auth.onAuthStateChanged(async (user) => {
   }
 });
 
-// Ensure user is on home / landing screen or dashboard appropriately
+// Ensure user returns cleanly or resumes pending action after Sign-In / Onboarding
 function redirectToHome() {
   closeAuthModal();
   closeOnboardingModal();
-  // Ensure background is visible and smooth scroll to top
+  if (typeof window._pendingPostAuthAction === 'function') {
+    const fn = window._pendingPostAuthAction;
+    window._pendingPostAuthAction = null;
+    try { fn(); } catch (e) { console.error(e); }
+    return;
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -78,10 +100,15 @@ function updateAuthUI(profile) {
   if (!authNav) return;
 
   if (profile) {
-    const displayName = profile.firstName ? `${profile.firstName} ${profile.lastName || ''}`.trim() : (profile.username || profile.email);
-    const initials = (profile.firstName ? profile.firstName[0] : (profile.email ? profile.email[0] : 'U')).toUpperCase();
-    const avatarHtml = profile.photoURL 
-      ? `<img src="${profile.photoURL}" alt="${displayName}" class="w-7 h-7 rounded-full object-cover border border-gray-200">`
+    const rawDisplayName = profile.firstName ? `${profile.firstName} ${profile.lastName || ''}`.trim() : (profile.username || profile.email);
+    const displayName = escapeAuthHtml(rawDisplayName);
+    const emailEsc = escapeAuthHtml(profile.email || '');
+    const occEsc = escapeAuthHtml(profile.occupation || 'Working Professional');
+    const occShort = escapeAuthHtml(profile.occupation || 'Member');
+    const initials = escapeAuthHtml((profile.firstName ? profile.firstName[0] : (profile.email ? profile.email[0] : 'U')).toUpperCase());
+    const avatarSrc = safeAvatarUrl(profile.photoURL);
+    const avatarHtml = avatarSrc
+      ? `<img src="${avatarSrc}" alt="${displayName}" class="w-7 h-7 rounded-full object-cover border border-gray-200">`
       : `<div class="w-7 h-7 rounded-full bg-gray-900 text-white flex items-center justify-center text-xs font-semibold">${initials}</div>`;
 
     authNav.innerHTML = `
@@ -90,7 +117,7 @@ function updateAuthUI(profile) {
           ${avatarHtml}
           <div class="text-left hidden sm:flex flex-col">
             <span class="text-xs font-semibold text-gray-900 leading-tight max-w-[120px] truncate">${displayName}</span>
-            <span class="text-[10px] text-gray-500 font-medium leading-none">${profile.occupation || 'Member'}</span>
+            <span class="text-[10px] text-gray-500 font-medium leading-none">${occShort}</span>
           </div>
           <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-400"></i>
         </button>
@@ -99,9 +126,9 @@ function updateAuthUI(profile) {
         <div id="userDropdownMenu" class="hidden absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-lg py-1.5 z-50">
           <div class="px-3.5 py-2 border-b border-gray-100">
             <div class="text-xs font-bold text-gray-900">${displayName}</div>
-            <div class="text-[11px] text-gray-500 truncate">${profile.email || ''}</div>
+            <div class="text-[11px] text-gray-500 truncate">${emailEsc}</div>
             <div class="mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-700">
-              ${profile.occupation || 'Working Professional'}
+              ${occEsc}
             </div>
           </div>
           <!-- View Profile & History -->
@@ -116,18 +143,18 @@ function updateAuthUI(profile) {
         </div>
       </div>
     `;
-    lucide.createIcons();
+    if (window.lucide) lucide.createIcons();
   } else {
     // Guest state
     authNav.innerHTML = `
-      <button onclick="openAuthModal('signin')" class="px-2 sm:px-3 py-1.5 rounded text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 transition whitespace-nowrap">
+      <button onclick="openAuthModal('signin')" class="px-2 sm:px-3 py-1 sm:py-1.5 rounded text-[11px] sm:text-xs font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 transition whitespace-nowrap">
         Sign In
       </button>
       <button onclick="openAuthModal('signup')" class="hidden sm:inline-block px-3 py-1.5 rounded text-xs font-medium bg-gray-900 text-white hover:bg-black transition shadow-2xs whitespace-nowrap">
         Get Started
       </button>
     `;
-    lucide.createIcons();
+    if (window.lucide) lucide.createIcons();
   }
 }
 
@@ -167,6 +194,13 @@ function switchAuthTab(mode) {
   const signupForm = document.getElementById('authSignupForm');
   const modalTitle = document.getElementById('authModalTitle');
 
+  const errEl = document.getElementById('signinErrorMsg');
+  const succEl = document.getElementById('signinSuccessMsg');
+  const signupErrEl = document.getElementById('signupErrorMsg');
+  if (errEl) errEl.classList.add('hidden');
+  if (succEl) succEl.classList.add('hidden');
+  if (signupErrEl) signupErrEl.classList.add('hidden');
+
   if (mode === 'signin') {
     if (signinTab) signinTab.className = "flex-1 py-2 text-xs font-semibold text-gray-900 border-b-2 border-gray-900 text-center";
     if (signupTab) signupTab.className = "flex-1 py-2 text-xs font-medium text-gray-500 hover:text-gray-700 border-b-2 border-transparent text-center";
@@ -190,7 +224,56 @@ async function handleGoogleSignIn() {
     console.log("Google sign-in success:", result.user);
   } catch (error) {
     console.error("Google sign-in error:", error);
-    showAuthError(error.message);
+    const code = error && error.code ? String(error.code) : '';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return;
+    }
+    let friendly = error.message || "Google sign-in failed.";
+    if (code === 'auth/popup-blocked') {
+      friendly = "Sign-in popup was blocked by your browser. Please allow popups for this site and retry.";
+    } else if (code === 'auth/unauthorized-domain') {
+      friendly = "This domain is not authorized in Firebase Authentication settings.";
+    }
+    showAuthError(friendly);
+  }
+}
+
+// Password Reset Handler (supports email or @username lookup)
+async function handlePasswordReset() {
+  const identifierEl = document.getElementById('signinIdentifier');
+  const errorEl = document.getElementById('signinErrorMsg');
+  const successEl = document.getElementById('signinSuccessMsg');
+  if (errorEl) errorEl.classList.add('hidden');
+  if (successEl) successEl.classList.add('hidden');
+
+  const raw = identifierEl ? identifierEl.value.trim().replace(/^@/, '') : '';
+  if (!raw) {
+    if (errorEl) {
+      errorEl.textContent = "Enter your email address (or username) above first, then click Forgot password.";
+      errorEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  try {
+    let emailToUse = raw;
+    if (!raw.includes('@')) {
+      const usernameSnap = await db.collection('usernames').doc(raw.toLowerCase()).get();
+      if (!usernameSnap.exists || !usernameSnap.data()?.email) {
+        throw new Error("No account found for username '@" + raw + "'. Enter your email address instead.");
+      }
+      emailToUse = usernameSnap.data().email;
+    }
+    await auth.sendPasswordResetEmail(emailToUse);
+    if (successEl) {
+      successEl.textContent = `Password reset link sent to ${emailToUse}. Check your inbox or spam folder.`;
+      successEl.classList.remove('hidden');
+    }
+  } catch (error) {
+    if (errorEl) {
+      errorEl.textContent = error.message || "Could not send password reset email.";
+      errorEl.classList.remove('hidden');
+    }
   }
 }
 
@@ -200,14 +283,16 @@ async function handleEmailSignIn(e) {
   const identifier = document.getElementById('signinIdentifier').value.trim();
   const password = document.getElementById('signinPassword').value;
   const errorEl = document.getElementById('signinErrorMsg');
+  const successEl = document.getElementById('signinSuccessMsg');
   errorEl.classList.add('hidden');
+  if (successEl) successEl.classList.add('hidden');
 
   try {
-    let emailToUse = identifier;
+    let emailToUse = identifier.replace(/^@/, '');
 
     // If identifier is not an email (no '@'), look up email by username in firestore
-    if (!identifier.includes('@')) {
-      const usernameSnap = await db.collection('usernames').doc(identifier.toLowerCase()).get();
+    if (!emailToUse.includes('@')) {
+      const usernameSnap = await db.collection('usernames').doc(emailToUse.toLowerCase()).get();
       if (!usernameSnap.exists) {
         throw new Error("No user found with username: " + identifier);
       }
@@ -243,6 +328,7 @@ async function handleEmailSignUp(e) {
       throw new Error("Username '@" + username + "' is already taken. Please pick another.");
     }
 
+    window._pendingSignupUsername = username;
     // Create Firebase Auth user
     const cred = await auth.createUserWithEmailAndPassword(email, password);
     const user = cred.user;
@@ -252,6 +338,7 @@ async function handleEmailSignUp(e) {
     closeAuthModal();
     openOnboardingModal(user);
   } catch (error) {
+    window._pendingSignupUsername = null;
     errorEl.textContent = error.message;
     errorEl.classList.remove('hidden');
   }
@@ -275,11 +362,13 @@ function openOnboardingModal(user) {
     if (lastNameInput) lastNameInput.value = parts.slice(1).join(' ') || '';
   }
 
-  if (user && user._preselectedUsername && usernameInput) {
-    usernameInput.value = user._preselectedUsername;
+  const preselected = (user && user._preselectedUsername) || window._pendingSignupUsername || '';
+  if (preselected && usernameInput) {
+    usernameInput.value = preselected;
     usernameInput.readOnly = true;
   } else if (usernameInput && user && user.email) {
     usernameInput.value = user.email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '');
+    usernameInput.readOnly = false;
   }
 
   if (user && user.photoURL && previewImg && previewPlaceholder) {
@@ -294,6 +383,32 @@ function closeOnboardingModal() {
   if (!modal) return;
   modal.classList.add('hidden');
 }
+
+async function cancelOnboarding() {
+  window._pendingPostAuthAction = null;
+  window._pendingSignupUsername = null;
+  closeOnboardingModal();
+  try {
+    if (typeof auth !== 'undefined' && auth && auth.currentUser && !currentUserProfile) {
+      await auth.signOut();
+    }
+  } catch (err) {
+    console.warn('Onboarding cancel signOut:', err);
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const authModal = document.getElementById('authModal');
+  if (authModal && !authModal.classList.contains('hidden') && typeof closeAuthModal === 'function') {
+    closeAuthModal();
+    return;
+  }
+  const onboardingModal = document.getElementById('onboardingModal');
+  if (onboardingModal && !onboardingModal.classList.contains('hidden')) {
+    cancelOnboarding();
+  }
+});
 
 // Helper: Compress avatar images smoothly so Base64 always stays safely below Firestore's 1 MiB doc cap
 function compressAvatarToDataURL(file, maxSize = 256) {
@@ -462,7 +577,9 @@ function openProfileHistoryModal() {
 }
 
 function closeProfileHistoryModal() {
-  if (typeof returnToHome === 'function') {
+  if (typeof navigateBack === 'function') {
+    navigateBack();
+  } else if (typeof returnToHome === 'function') {
     returnToHome();
   }
 }
@@ -769,9 +886,10 @@ async function loadUserAnalysisHistory() {
 
     let html = '';
     docs.slice(0, 50).forEach(d => {
+      const qScore = Number(d.qualityScore ?? 100);
       const scoreBadge = `
         <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-100 text-gray-800 border border-gray-200 font-mono">
-          ${d.qualityScore}/100 Score
+          ${qScore}/100 Score
         </span>
       `;
       html += `
@@ -782,19 +900,19 @@ async function loadUserAnalysisHistory() {
             </div>
             <div class="min-w-0 flex-1">
               <div class="flex items-center space-x-2">
-                <span class="text-sm font-bold text-gray-900 truncate max-w-[200px] sm:max-w-md">${d.filename}</span>
+                <span class="text-sm font-bold text-gray-900 truncate max-w-[200px] sm:max-w-md">${escapeAuthHtml(d.filename || 'dataset.csv')}</span>
                 <span class="text-xs font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded whitespace-nowrap">
-                  ${(d.rows || 0).toLocaleString()} × ${d.columns || 0}
+                  ${(Number(d.rows) || 0).toLocaleString()} × ${Number(d.columns) || 0}
                 </span>
               </div>
               <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-gray-500">
-                <span class="font-medium text-gray-700">${d.analyzedDateStr || 'Recently'}</span>
+                <span class="font-medium text-gray-700">${escapeAuthHtml(d.analyzedDateStr || 'Recently')}</span>
                 <span>•</span>
-                <span>Size: <span class="font-mono text-gray-600">${d.memorySize || 'N/A'}</span></span>
+                <span>Size: <span class="font-mono text-gray-600">${escapeAuthHtml(d.memorySize || 'N/A')}</span></span>
                 <span>•</span>
-                <span class="truncate max-w-[140px]">Target: <span class="text-gray-800 font-semibold">${d.targetCol || 'None'}</span></span>
+                <span class="truncate max-w-[140px]">Target: <span class="text-gray-800 font-semibold">${escapeAuthHtml(d.targetCol || 'None')}</span></span>
                 <span>•</span>
-                <span>Nulls: <span class="font-mono">${d.missingPct || 0}%</span></span>
+                <span>Nulls: <span class="font-mono">${Number(d.missingPct) || 0}%</span></span>
               </div>
             </div>
           </div>
@@ -812,7 +930,7 @@ async function loadUserAnalysisHistory() {
     if (window.lucide) lucide.createIcons();
   } catch (err) {
     console.error("Error loading analysis history:", err);
-    const errHtml = `<div class="text-xs text-red-500 text-center py-6">Failed to load history: ${err.message}</div>`;
+    const errHtml = `<div class="text-xs text-red-500 text-center py-6">Failed to load history: ${escapeAuthHtml(err.message)}</div>`;
     if (fullContainer) fullContainer.innerHTML = errHtml;
     if (modalContainer) modalContainer.innerHTML = errHtml;
   }

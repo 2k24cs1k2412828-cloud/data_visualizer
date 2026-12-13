@@ -58,7 +58,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -68,32 +68,99 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'sans-serif'],
+            mono: ['IBM Plex Mono', 'monospace'],
           }
         }
       }
     }
   </script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=5.3">
 </head>
-<body class="bg-[#fafafa] text-gray-900 min-h-screen antialiased flex flex-col font-sans overflow-x-hidden">
+<body class="bg-[#f7f7f5] text-[#0c0d0f] min-h-screen antialiased flex flex-col font-sans overflow-x-hidden">
+
+  <!-- LAUNCH SPLASH CURTAIN (Smoothly transitions into Landing Experience) -->
+  <div id="splashScreen" onclick="__quickDismissSplash()" aria-label="QUBRIX Loading Splash" class="cursor-pointer select-none px-6">
+    <div class="flex flex-col items-center space-y-5 max-w-sm text-center">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-md bg-white flex items-center justify-center p-1.5 border border-white/20">
+          <img src="qubrix_icon.png" alt="QUBRIX" class="w-full h-full object-contain">
+        </div>
+        <div class="text-left">
+          <div class="text-xl font-extrabold tracking-tight text-white leading-none">QUBRIX</div>
+          <div class="text-[10px] font-mono tracking-[0.2em] text-gray-400 uppercase mt-1">Data Systems Lab</div>
+        </div>
+      </div>
+      <div class="splash-progress-track">
+        <div class="splash-progress-fill"></div>
+      </div>
+      <div class="flex items-center space-x-3 text-[11px] font-mono text-gray-400">
+        <span>INITIALIZING PROFILER & SYNTHESIS PIPELINE</span>
+        <span class="text-gray-600">|</span>
+        <span class="text-gray-300 underline underline-offset-4">Enter</span>
+      </div>
+    </div>
+  </div>
+  <script>
+    function __quickDismissSplash() {
+      var s = document.getElementById('splashScreen');
+      try { sessionStorage.setItem('qubrix_splash_seen', '1'); } catch (_) {}
+      if (!s || s.classList.contains('splash-exit')) return;
+      s.classList.add('splash-exit');
+      setTimeout(function() { if (s) s.classList.add('splash-done'); }, 520);
+    }
+    try { if (sessionStorage.getItem('qubrix_splash_seen') === '1') __quickDismissSplash(); } catch (_) {}
+    setTimeout(__quickDismissSplash, 900);
+  </script>
+
+  <!-- NON-BLOCKING STATUS TOAST -->
+  <div id="appToast" class="hidden bg-[#0c0d0f] text-white border border-gray-700 rounded-md px-4 py-3 shadow-lg flex items-start space-x-3">
+    <i data-lucide="info" id="appToastIcon" class="w-4 h-4 text-gray-300 shrink-0 mt-0.5"></i>
+    <div class="text-xs leading-relaxed flex-1" id="appToastMessage">Notice</div>
+    <button type="button" onclick="hideToast()" aria-label="Dismiss notification" class="text-gray-400 hover:text-white">
+      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+    </button>
+  </div>
 
   <!-- TOP APP HEADER -->
-  <header class="bg-white border-b border-gray-200 sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+  <header class="bg-[#f7f7f5]/95 backdrop-blur-md border-b border-[#e4e4e0] sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-2 sm:gap-3">
       
-      <!-- Brand -->
-      <a href="/" onclick="location.reload(); return false;" class="flex items-center space-x-2 sm:space-x-2.5 cursor-pointer group flex-shrink-0">
-        <img src="qubrix_icon.png" alt="QUBRIX" class="h-7 sm:h-8 w-auto object-contain">
-        <div class="flex flex-col">
-          <span class="font-extrabold text-sm sm:text-base text-gray-900 tracking-tight leading-none">QUBRIX</span>
-          <span class="text-[9px] font-semibold text-gray-500 tracking-widest uppercase hidden sm:inline-block">Explore • Analyze • Discover</span>
-        </div>
-      </a>
+      <!-- Brand + Editorial Nav Links -->
+      <div class="flex items-center space-x-2 sm:space-x-4 flex-shrink-0">
+        <a href="#overview" onclick="returnToLanding(); return false;" class="flex items-center space-x-2 sm:space-x-2.5 cursor-pointer group flex-shrink-0">
+          <img src="qubrix_icon.png" alt="QUBRIX" class="h-6 sm:h-7 w-auto object-contain">
+          <div class="flex flex-col">
+            <span class="font-extrabold text-xs sm:text-base text-[#0c0d0f] tracking-tight leading-none">QUBRIX</span>
+            <span class="text-[9px] font-mono font-medium text-[#52555e] tracking-[0.14em] uppercase hidden sm:inline-block mt-0.5">Data Infrastructure</span>
+          </div>
+        </a>
+
+        <!-- Global Always-Visible Back Button (hidden only on Landing Overview) -->
+        <button id="globalHeaderBackBtn" type="button" onclick="navigateBack()" aria-label="Go back to previous view" class="hidden items-center space-x-1 px-2 sm:px-2.5 py-1 rounded border border-[#d6d6d0] bg-white hover:bg-gray-50 text-[11px] sm:text-xs font-semibold text-[#0c0d0f] transition flex-shrink-0">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+          <span>Back</span>
+        </button>
+
+        <!-- Landing Section Navigation -->
+        <nav id="landingNavLinks" aria-label="Landing sections" class="hidden md:flex items-center space-x-5 border-l border-[#e4e4e0] pl-5 text-xs font-medium text-[#52555e]">
+          <a href="#landingModules" class="hover:text-[#0c0d0f] transition">Modules</a>
+          <a href="#landingArchitecture" class="hover:text-[#0c0d0f] transition">Architecture</a>
+          <a href="#landingSecurity" class="hover:text-[#0c0d0f] transition">Security</a>
+        </nav>
+
+        <!-- Workspace Hub & Overview Quick Links (visible inside workspace) -->
+        <button id="navBackToHubBtn" type="button" onclick="returnToHome()" class="hidden text-xs font-mono text-[#52555e] hover:text-[#0c0d0f] border-l border-[#e4e4e0] pl-4 items-center space-x-1 transition whitespace-nowrap">
+          <span>Workspace Hub</span>
+        </button>
+        <button id="navBackToOverviewBtn" type="button" onclick="returnToLanding()" class="hidden text-xs font-mono text-[#52555e] hover:text-[#0c0d0f] border-l border-[#e4e4e0] pl-4 items-center space-x-1 transition whitespace-nowrap">
+          <span>Overview</span>
+        </button>
+      </div>
 
       <!-- Right controls -->
-      <div class="flex items-center space-x-1 sm:space-x-2.5">
-        <!-- Active File Indicator (Only shown after upload) -->
-        <div id="activeFileBadge" class="hidden items-center space-x-1.5 px-2 sm:px-2.5 py-1 rounded border border-gray-200 bg-gray-50 text-xs text-gray-700">
+      <div class="flex items-center space-x-1 sm:space-x-2.5 flex-shrink-0">
+        <!-- Active File Indicator (Only shown after upload on sm+) -->
+        <div id="activeFileBadge" class="hidden items-center space-x-1.5 px-2.5 py-1 rounded border border-[#e4e4e0] bg-white text-xs text-gray-700">
           <i data-lucide="file-text" class="w-3.5 h-3.5 text-gray-500"></i>
           <span id="activeFileName" class="font-medium max-w-[80px] sm:max-w-[140px] truncate">file.csv</span>
           <span id="activeFileShape" class="hidden sm:inline text-gray-500 font-mono text-[11px]">0 × 0</span>
@@ -101,31 +168,37 @@
 
         <!-- Sample dropdown -->
         <div class="relative">
-          <button id="sampleDatasetsBtn" class="flex items-center space-x-1 px-2 sm:px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-medium text-gray-700 transition">
+          <button id="sampleDatasetsBtn" class="flex items-center space-x-1 px-2 sm:px-3 py-1 sm:py-1.5 rounded border border-[#d6d6d0] bg-white hover:bg-gray-50 text-[11px] sm:text-xs font-medium text-gray-800 transition">
             <span>Demo<span class="hidden sm:inline"> Data</span></span>
             <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-500"></i>
           </button>
-          <div id="sampleMenu" class="hidden absolute right-0 mt-1.5 w-56 max-w-[calc(100vw-2rem)] rounded-md bg-white border border-gray-200 shadow-lg py-1 z-50">
-            <div class="px-3 py-1.5 text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Example Datasets</div>
+          <div id="sampleMenu" class="hidden absolute right-0 mt-1.5 w-60 max-w-[calc(100vw-2rem)] rounded-md bg-white border border-[#e4e4e0] shadow-lg py-1 z-50">
+            <div class="px-3 py-1.5 text-[10px] font-mono font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-100">Pre-Loaded Benchmarks</div>
             <button onclick="loadSample('customer_churn')" class="w-full text-left px-3 py-2 hover:bg-gray-50 text-xs text-gray-700 flex flex-col">
-              <span class="font-medium text-gray-900">Customer Churn</span>
-              <span class="text-[11px] text-gray-500">Classification task with nulls & outliers</span>
+              <span class="font-semibold text-gray-900">Customer Churn</span>
+              <span class="text-[11px] text-gray-500">Classification with nulls &amp; outliers</span>
             </button>
             <button onclick="loadSample('housing_prices')" class="w-full text-left px-3 py-2 hover:bg-gray-50 text-xs text-gray-700 flex flex-col border-t border-gray-100">
-              <span class="font-medium text-gray-900">Housing Prices</span>
-              <span class="text-[11px] text-gray-500">Regression task with continuous target</span>
+              <span class="font-semibold text-gray-900">Housing Prices</span>
+              <span class="text-[11px] text-gray-500">Continuous regression target</span>
             </button>
           </div>
         </div>
 
+        <!-- Enter Workspace CTA (shown on Landing) -->
+        <button id="navOpenWorkspaceBtn" type="button" onclick="enterWorkspace()" class="hidden sm:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-[#0c0d0f] bg-white hover:bg-gray-100 text-[#0c0d0f] text-xs font-semibold transition whitespace-nowrap">
+          <span>Workspace</span>
+          <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+        </button>
+
         <!-- Upload Button -->
-        <button onclick="triggerUpload()" class="flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3.5 py-1.5 rounded bg-gray-900 hover:bg-black text-white text-xs font-medium transition shadow-xs whitespace-nowrap">
+        <button onclick="triggerUpload()" class="flex items-center space-x-1 sm:space-x-1.5 px-2 sm:px-3.5 py-1 sm:py-1.5 rounded bg-[#0c0d0f] hover:bg-black text-white text-[11px] sm:text-xs font-medium transition whitespace-nowrap">
           <i data-lucide="upload" class="w-3.5 h-3.5"></i>
           <span><span class="hidden sm:inline">Upload </span>CSV</span>
         </button>
         <input type="file" id="fileUploadInput" accept=".csv" class="hidden">
 
-        <div class="h-4 w-px bg-gray-200 mx-0.5 sm:mx-1"></div>
+        <div class="h-4 w-px bg-[#e4e4e0] mx-0.5 sm:mx-1"></div>
 
         <!-- User Authentication Widget Container -->
         <div id="authNavContainer" class="flex items-center space-x-1 sm:space-x-2">
@@ -137,87 +210,406 @@
   </header>
 
   <!-- MAIN AREA -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8">
+  <main class="flex-1 w-full">
 
     <!-- ========================================================= -->
-    <!-- 1. HOME SCREEN / LANDING PAGE (3 ADAPTIVE HUBS)            -->
+    <!-- 0. PRE-DASHBOARD LANDING PAGE (ADAPTION-INSPIRED LAUNCH)  -->
     <!-- ========================================================= -->
-    <section id="heroUploadState" class="max-w-6xl mx-auto py-6 sm:py-10 text-center">
-      
-      <!-- Headline & Subtitle -->
-      <div class="mb-10 sm:mb-14">
-        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-gray-900 leading-tight">
-          Intelligent Data Engineering & Visual Intelligence
-        </h1>
-        <p class="mt-3 sm:mt-4 text-sm sm:text-base text-gray-600 leading-relaxed max-w-2xl mx-auto">
-          Transform unstructured documents into unified datasets, audit pre-modeling data health, and generate 10 statistical visualizations across three specialized full-page workspaces.
-        </p>
+    <section id="landingView" class="w-full">
+
+      <!-- Hero Band with Subtle Blueprint Grid -->
+      <div class="blueprint-grid border-b border-[#e4e4e0]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+
+            <!-- Left Editorial Column -->
+            <div class="lg:col-span-7 space-y-6">
+              <div class="inline-flex items-center space-x-2 px-2.5 py-1 rounded border border-[#d6d6d0] bg-white text-[11px] font-mono text-[#374151]">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#0f4c81]"></span>
+                <span>00 // DATA ENGINEERING &amp; CURATION ENGINE</span>
+              </div>
+
+              <h1 class="text-3xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-[-0.03em] text-[#0c0d0f] leading-[1.08]">
+                Raw data in. Verified intelligence and training corpora out.
+              </h1>
+
+              <p class="text-sm sm:text-base text-[#52555e] leading-relaxed max-w-2xl">
+                QUBRIX unifies automated exploratory data analysis, statistical pre-modeling hygiene, and multi-format instruction dataset synthesis in one deterministic engineering pipeline.
+              </p>
+
+              <!-- Primary Actions -->
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <button type="button" onclick="enterWorkspace()" class="px-5 py-2.5 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold tracking-tight inline-flex items-center space-x-2 transition">
+                  <span>Open Workspace Hub</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+                <button type="button" onclick="launchSampleAuditDemo('customer_churn')" class="px-4 py-2.5 rounded border border-[#cfcfc8] bg-white hover:bg-gray-50 text-[#0c0d0f] text-xs font-semibold inline-flex items-center space-x-2 transition">
+                  <i data-lucide="play" class="w-3.5 h-3.5 text-[#0f4c81]"></i>
+                  <span>Run Sample Audit</span>
+                </button>
+                <a href="#landingArchitecture" class="px-3.5 py-2.5 text-xs font-mono text-[#52555e] hover:text-[#0c0d0f] underline underline-offset-4 transition">
+                  Inspect Pipeline →
+                </a>
+              </div>
+
+              <!-- Engineering Trust Line -->
+              <div class="pt-4 border-t border-[#e4e4e0] flex flex-wrap items-center gap-x-6 gap-y-2 text-[11px] font-mono text-[#52555e]">
+                <span>10-POINT STATISTICAL AUDIT</span>
+                <span>·</span>
+                <span>95+ CRITIC QUALITY GATE</span>
+                <span>·</span>
+                <span>8 TRAINING &amp; RAG FORMATS</span>
+                <span>·</span>
+                <span>ISOLATED USER SESSIONS</span>
+              </div>
+            </div>
+
+            <!-- Right Interactive System Spec Console -->
+            <div class="lg:col-span-5">
+              <div class="rounded-md border border-[#1f242c] bg-[#0b0d10] text-gray-100 shadow-lg overflow-hidden">
+                <!-- Console Title Bar + Switchable Spec Tabs -->
+                <div class="px-4 py-2.5 border-b border-[#1f242c] bg-[#11141a] flex items-center justify-between gap-2">
+                  <div class="flex items-center space-x-1.5 text-[10px] font-mono text-gray-400">
+                    <span class="w-2 h-2 rounded-full bg-gray-600"></span>
+                    <span>QUBRIX_SPEC_PREVIEW</span>
+                  </div>
+                  <div class="flex items-center space-x-1 text-[10px] font-mono">
+                    <button type="button" id="specTabAudit" onclick="switchLandingSpec('audit')" class="px-2 py-0.5 rounded bg-white text-[#0c0d0f] font-semibold transition">01 EDA</button>
+                    <button type="button" id="specTabSynth" onclick="switchLandingSpec('synth')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">02 Synth</button>
+                    <button type="button" id="specTabPrep" onclick="switchLandingSpec('prep')" class="px-2 py-0.5 rounded text-gray-400 hover:text-white transition">03 Prep</button>
+                  </div>
+                </div>
+                <!-- Console Body -->
+                <div class="p-4 sm:p-5 space-y-3">
+                  <div class="flex items-center justify-between text-[11px] font-mono text-gray-400">
+                    <span id="landingSpecEndpoint">POST /api/upload</span>
+                    <span id="landingSpecStatus" class="text-gray-300">200 OK · 121ms</span>
+                  </div>
+                  <pre id="landingSpecCode" class="text-[11px] font-mono leading-relaxed text-gray-200 overflow-x-auto whitespace-pre-wrap">{
+  "cleanliness_score": 96,
+  "shape": { "rows": 353, "columns": 10 },
+  "outliers": { "method": "Tukey 1.5xIQR", "flagged": 4 },
+  "leakage_checks": "Passed (|r| < 0.95)",
+  "visualizations": [
+    "Missingness Matrix",
+    "Pearson Correlation Heatmap",
+    "Pairwise Scatter & Boxplots"
+  ]
+}</pre>
+                  <div class="pt-3 border-t border-[#1f242c] flex items-center justify-between text-[11px] font-mono text-gray-400">
+                    <span id="landingSpecFootnote">Deterministic NumPy/Pandas Profiler</span>
+                    <button type="button" onclick="enterWorkspace()" class="text-white hover:underline">Launch →</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
       </div>
 
-      <!-- 3 Full-Width Adaptive Cards (Adaption Labs Style) -->
+      <!-- Architectural Telemetry Strip -->
+      <div class="bg-white border-b border-[#e4e4e0]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#e4e4e0]">
+          <div class="py-5 sm:py-6 lg:pr-6">
+            <div class="text-[11px] font-mono uppercase tracking-wider text-[#52555e]">Health Checkpoints</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-[#0c0d0f] mt-1 font-mono">10</div>
+            <div class="text-xs text-[#52555e] mt-1">Nulls, duplicates, skewness, leakage, IQR</div>
+          </div>
+          <div class="py-5 sm:py-6 lg:px-6 pl-4">
+            <div class="text-[11px] font-mono uppercase tracking-wider text-[#52555e]">Visual Modules</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-[#0c0d0f] mt-1 font-mono">10</div>
+            <div class="text-xs text-[#52555e] mt-1">Interactive distributions &amp; correlation matrices</div>
+          </div>
+          <div class="py-5 sm:py-6 lg:px-6">
+            <div class="text-[11px] font-mono uppercase tracking-wider text-[#52555e]">Corpus Schemas</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-[#0c0d0f] mt-1 font-mono">8</div>
+            <div class="text-xs text-[#52555e] mt-1">JSONL, ChatML, ShareGPT, Alpaca, RAG, CSV</div>
+          </div>
+          <div class="py-5 sm:py-6 lg:pl-6 pl-4">
+            <div class="text-[11px] font-mono uppercase tracking-wider text-[#52555e]">Synthesis Quality Gate</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-[#0c0d0f] mt-1 font-mono">95+</div>
+            <div class="text-xs text-[#52555e] mt-1">Automated critic rewrite &amp; TF-IDF dedup</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modular System Architecture (3 Core Workspaces) -->
+      <div id="landingModules" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-10">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#e4e4e0] pb-6">
+          <div>
+            <div class="text-[11px] font-mono uppercase tracking-[0.16em] text-[#0f4c81] font-semibold">Core System Modules</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0c0d0f] mt-1">Three specialized engineering workspaces</h2>
+          </div>
+          <p class="text-xs sm:text-sm text-[#52555e] max-w-md">
+            Each subsystem runs in an isolated, full-screen workspace built for direct export into model training or executive reporting.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <!-- Module 01 -->
+          <div class="card-base p-6 sm:p-7 flex flex-col justify-between bg-white">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-mono text-[#52555e] pb-4 mb-5 border-b border-[#f0f0ec]">
+                <span>MODULE 01 // PROFILER</span>
+                <i data-lucide="bar-chart-3" class="w-4 h-4 text-[#0c0d0f]"></i>
+              </div>
+              <h3 class="text-lg font-bold text-[#0c0d0f] tracking-tight">Automated EDA &amp; Visualizer</h3>
+              <p class="text-xs text-[#52555e] leading-relaxed mt-2 mb-5">
+                Upload raw CSV files up to 45MB to generate 10 statistical health checks and 10 interactive plots with live target column re-evaluation.
+              </p>
+              <div class="space-y-1.5 text-[11px] font-mono text-[#374151] bg-[#f7f7f5] border border-[#e4e4e0] rounded p-3 mb-6">
+                <div>INPUT &nbsp;: Structured CSV</div>
+                <div>OUTPUT : 10 Audits + 10 Charts + JSON</div>
+              </div>
+            </div>
+            <button type="button" onclick="enterWorkspace('eda')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold flex items-center justify-between transition">
+              <span>Launch EDA Workspace</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Module 02 -->
+          <div class="card-base p-6 sm:p-7 flex flex-col justify-between bg-white">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-mono text-[#52555e] pb-4 mb-5 border-b border-[#f0f0ec]">
+                <span>MODULE 02 // SYNTHESIZER</span>
+                <i data-lucide="layers" class="w-4 h-4 text-[#0c0d0f]"></i>
+              </div>
+              <h3 class="text-lg font-bold text-[#0c0d0f] tracking-tight">Multi-Format Dataset Synthesizer</h3>
+              <p class="text-xs text-[#52555e] leading-relaxed mt-2 mb-5">
+                Ingests PDFs, DOCX, Excel, JSON, and text batches; repairs OCR artifacts; formulates Basic/Intermediate/Advanced Q&amp;A; and filters below a 95 quality threshold.
+              </p>
+              <div class="space-y-1.5 text-[11px] font-mono text-[#374151] bg-[#f7f7f5] border border-[#e4e4e0] rounded p-3 mb-6">
+                <div>INPUT &nbsp;: N Documents (PDF, DOCX, XLSX)</div>
+                <div>OUTPUT : JSONL, ChatML, ShareGPT, RAG</div>
+              </div>
+            </div>
+            <button type="button" onclick="enterWorkspace('synthesizer')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold flex items-center justify-between transition">
+              <span>Launch Synthesizer Hub</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Module 03 -->
+          <div class="card-base p-6 sm:p-7 flex flex-col justify-between bg-white">
+            <div>
+              <div class="flex items-center justify-between text-[11px] font-mono text-[#52555e] pb-4 mb-5 border-b border-[#f0f0ec]">
+                <span>MODULE 03 // ML PREP</span>
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-[#0c0d0f]"></i>
+              </div>
+              <h3 class="text-lg font-bold text-[#0c0d0f] tracking-tight">Autonomous Preprocessor &amp; Advisor</h3>
+              <p class="text-xs text-[#52555e] leading-relaxed mt-2 mb-5">
+                Deduplicates rows, imputes missing values, caps extreme outliers via Tukey 1.5×IQR winsorization, purges ID columns, and selects optimal ML algorithms.
+              </p>
+              <div class="space-y-1.5 text-[11px] font-mono text-[#374151] bg-[#f7f7f5] border border-[#e4e4e0] rounded p-3 mb-6">
+                <div>INPUT &nbsp;: Uncleaned Tabular CSV</div>
+                <div>OUTPUT : Model-Ready CSV + ML Strategy</div>
+              </div>
+            </div>
+            <button type="button" onclick="enterWorkspace('preprocess')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold flex items-center justify-between transition">
+              <span>Launch Preprocessor Hub</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5-Stage Pipeline & Production Security Grid -->
+      <div id="landingArchitecture" class="bg-white border-y border-[#e4e4e0]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-12">
+
+          <div class="space-y-2">
+            <div class="text-[11px] font-mono uppercase tracking-[0.16em] text-[#0f4c81] font-semibold">Execution Architecture</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0c0d0f]">End-to-end verification before export</h2>
+          </div>
+
+          <!-- 5-Stage Pipeline Steps -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-px bg-[#e4e4e0] border border-[#e4e4e0] rounded overflow-hidden">
+            <div class="bg-[#f7f7f5] p-5 space-y-2">
+              <div class="text-[11px] font-mono font-semibold text-[#0f4c81]">01 / INGEST</div>
+              <div class="text-sm font-bold text-[#0c0d0f]">Bounded Stream Read</div>
+              <p class="text-xs text-[#52555e] leading-relaxed">Validates extensions, BOM encodings, ZIP/XML safety limits, and chunk size ceilings.</p>
+            </div>
+            <div class="bg-[#f7f7f5] p-5 space-y-2">
+              <div class="text-[11px] font-mono font-semibold text-[#0f4c81]">02 / CLEAN</div>
+              <div class="text-sm font-bold text-[#0c0d0f]">Deterministic Scrubbing</div>
+              <p class="text-xs text-[#52555e] leading-relaxed">Repairs broken PDF hyphenation, removes watermarks/citations, or deduplicates CSV rows.</p>
+            </div>
+            <div class="bg-[#f7f7f5] p-5 space-y-2">
+              <div class="text-[11px] font-mono font-semibold text-[#0f4c81]">03 / ENGINE</div>
+              <div class="text-sm font-bold text-[#0c0d0f]">Non-Blocking Compute</div>
+              <p class="text-xs text-[#52555e] leading-relaxed">Threadpool NumPy/Pandas analytics and pooled multi-key LLM synthesis with 429 cooldowns.</p>
+            </div>
+            <div class="bg-[#f7f7f5] p-5 space-y-2">
+              <div class="text-[11px] font-mono font-semibold text-[#0f4c81]">04 / AUDIT</div>
+              <div class="text-sm font-bold text-[#0c0d0f]">95+ Critic &amp; Leakage Gate</div>
+              <p class="text-xs text-[#52555e] leading-relaxed">Auto-polishes borderline Q&amp;A pairs, removes semantic near-duplicates, and checks |r| leakage.</p>
+            </div>
+            <div class="bg-[#f7f7f5] p-5 space-y-2">
+              <div class="text-[11px] font-mono font-semibold text-[#0f4c81]">05 / EXPORT</div>
+              <div class="text-sm font-bold text-[#0c0d0f]">Schema Serialization</div>
+              <p class="text-xs text-[#52555e] leading-relaxed">Instant conversion across Instruction JSONL, ChatML, ShareGPT, Alpaca, RAG, and CSV.</p>
+            </div>
+          </div>
+
+          <!-- Security Guarantees -->
+          <div id="landingSecurity" class="pt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div class="p-5 rounded border border-[#e4e4e0] bg-[#fafafa] space-y-1.5">
+              <div class="flex items-center space-x-2 text-xs font-bold text-[#0c0d0f]">
+                <i data-lucide="shield-check" class="w-4 h-4 text-[#0f4c81]"></i>
+                <span>Firebase Token Auth</span>
+              </div>
+              <p class="text-xs text-[#52555e] leading-relaxed">Every compute and AI route validates signed Firebase Bearer tokens server-side before processing.</p>
+            </div>
+            <div class="p-5 rounded border border-[#e4e4e0] bg-[#fafafa] space-y-1.5">
+              <div class="flex items-center space-x-2 text-xs font-bold text-[#0c0d0f]">
+                <i data-lucide="lock" class="w-4 h-4 text-[#0f4c81]"></i>
+                <span>Owner-Scoped Sessions</span>
+              </div>
+              <p class="text-xs text-[#52555e] leading-relaxed">Active datasets are bound to each authenticated UID inside a TTL cache with zero cross-user access.</p>
+            </div>
+            <div class="p-5 rounded border border-[#e4e4e0] bg-[#fafafa] space-y-1.5">
+              <div class="flex items-center space-x-2 text-xs font-bold text-[#0c0d0f]">
+                <i data-lucide="activity" class="w-4 h-4 text-[#0f4c81]"></i>
+                <span>Sliding-Window Quotas</span>
+              </div>
+              <p class="text-xs text-[#52555e] leading-relaxed">Per-user rate limiting and key-pool semaphores prevent traffic bursts from exhausting API capacity.</p>
+            </div>
+            <div class="p-5 rounded border border-[#e4e4e0] bg-[#fafafa] space-y-1.5">
+              <div class="flex items-center space-x-2 text-xs font-bold text-[#0c0d0f]">
+                <i data-lucide="file-check" class="w-4 h-4 text-[#0f4c81]"></i>
+                <span>Upload &amp; XSS Sanitization</span>
+              </div>
+              <p class="text-xs text-[#52555e] leading-relaxed">Chunked byte caps reject oversized payloads early; DOCX XML guards and HTML escaping prevent injection.</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Bottom Launch Callout -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
+        <div class="rounded-md bg-[#0c0d0f] text-white p-8 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 border border-gray-800">
+          <div class="space-y-2 max-w-xl">
+            <div class="text-[11px] font-mono uppercase tracking-[0.16em] text-gray-400">Ready for Production Data</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Enter the QUBRIX Workspace</h2>
+            <p class="text-xs sm:text-sm text-gray-300 leading-relaxed">
+              Sign in with Google or email to profile tabular datasets, synthesize fine-tuning corpora, and track your analysis audits in Firestore.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 shrink-0">
+            <button type="button" onclick="enterWorkspace()" class="px-5 py-3 rounded bg-white hover:bg-gray-100 text-[#0c0d0f] text-xs font-bold inline-flex items-center space-x-2 transition">
+              <span>Launch Workspace Hub</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 1. WORKSPACE HUB (3 FULL-PAGE MODULE LAUNCHERS)           -->
+    <!-- ========================================================= -->
+    <section id="heroUploadState" class="hidden max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#e4e4e0] pb-6 mb-8">
+        <div>
+          <div class="flex items-center space-x-3 mb-3">
+            <button type="button" onclick="navigateBack()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+              <span>Back</span>
+            </button>
+            <button type="button" onclick="returnToLanding()" class="inline-flex items-center space-x-1 text-xs font-mono text-[#52555e] hover:text-[#0c0d0f] transition">
+              <span>Overview</span>
+            </button>
+          </div>
+          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#0c0d0f] leading-tight">
+            Workspace Hub
+          </h1>
+          <p class="mt-2 text-xs sm:text-sm text-[#52555e] max-w-2xl">
+            Select an engine below to inspect tabular datasets, curate training corpora, or prepare model-ready ML pipelines.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-[#52555e] bg-white border border-[#e4e4e0] px-3 py-1.5 rounded self-start sm:self-end">
+          3 ACTIVE ENGINES
+        </div>
+      </div>
+
+      <!-- 3 Precision Module Cards (Adaption Labs Style) -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
         
         <!-- CARD 1: Automated EDA & Audit -->
-        <div onclick="if (!requireAuth()) return; navigateToFeaturePage('eda');" class="card-base p-7 flex flex-col justify-between hover:shadow-lg hover:border-gray-300 transition duration-200 bg-white cursor-pointer">
+        <div onclick="navigateToFeaturePage('eda')" class="card-base p-7 flex flex-col justify-between bg-white cursor-pointer">
           <div>
-            <div class="w-14 h-14 rounded-2xl bg-gray-50 flex items-center justify-center text-gray-900 mb-6 border border-gray-200 shadow-2xs">
-              <i data-lucide="bar-chart-3" class="w-7 h-7"></i>
+            <div class="flex items-center justify-between mb-6 pb-4 border-b border-[#f0f0ec]">
+              <span class="text-[11px] font-mono font-semibold text-[#0f4c81]">01 // EDA PROFILER</span>
+              <div class="w-9 h-9 rounded bg-[#f7f7f5] flex items-center justify-center text-[#0c0d0f] border border-[#e4e4e0]">
+                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+              </div>
             </div>
-            <h2 class="text-xl font-bold text-gray-900 tracking-tight mb-2">Automated EDA & Visualizer</h2>
-            <p class="text-xs text-gray-600 leading-relaxed mb-8">
-              Deep statistical profiling for tabular data. Runs 10 pre-modeling audits and generates 10 interactive charts across distributions, outliers, cardinality, and correlation heatmaps.
+            <h2 class="text-lg font-bold text-[#0c0d0f] tracking-tight mb-2">Automated EDA &amp; Visualizer</h2>
+            <p class="text-xs text-[#52555e] leading-relaxed mb-8">
+              Statistical profiling for tabular CSVs. Executes 10 pre-modeling audits and renders 10 interactive charts across distributions, outliers, cardinality, and correlation matrices.
             </p>
           </div>
-          <div class="space-y-2.5" onclick="event.stopPropagation()">
-            <button type="button" onclick="navigateToFeaturePage('eda')" class="w-full py-2.5 px-4 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-semibold transition shadow-xs flex items-center justify-center space-x-2">
+          <div class="space-y-2" onclick="event.stopPropagation()">
+            <button type="button" onclick="navigateToFeaturePage('eda')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold transition flex items-center justify-center space-x-2">
               <span>Open EDA Workspace</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
-            <button type="button" onclick="loadSample('customer_churn')" class="w-full py-2 px-3 rounded-lg border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-medium transition text-center">
+            <button type="button" onclick="loadSample('customer_churn')" class="w-full py-2 px-3 rounded border border-[#d6d6d0] hover:bg-gray-50 text-gray-800 text-xs font-medium transition text-center">
               Try Sample Dataset
             </button>
           </div>
         </div>
 
         <!-- CARD 2: Multi-Format Dataset Synthesizer -->
-        <div onclick="if (!requireAuth()) return; navigateToFeaturePage('synthesizer');" class="card-base p-7 flex flex-col justify-between hover:shadow-lg hover:border-gray-300 transition duration-200 bg-white cursor-pointer">
+        <div onclick="navigateToFeaturePage('synthesizer')" class="card-base p-7 flex flex-col justify-between bg-white cursor-pointer">
           <div>
-            <div class="w-14 h-14 rounded-2xl bg-gray-50 flex items-center justify-center text-gray-900 mb-6 border border-gray-200 shadow-2xs">
-              <i data-lucide="layers" class="w-7 h-7"></i>
+            <div class="flex items-center justify-between mb-6 pb-4 border-b border-[#f0f0ec]">
+              <span class="text-[11px] font-mono font-semibold text-[#0f4c81]">02 // CORPUS ENGINE</span>
+              <div class="w-9 h-9 rounded bg-[#f7f7f5] flex items-center justify-center text-[#0c0d0f] border border-[#e4e4e0]">
+                <i data-lucide="layers" class="w-4 h-4"></i>
+              </div>
             </div>
-            <h2 class="text-xl font-bold text-gray-900 tracking-tight mb-2">Dataset Synthesizer</h2>
-            <p class="text-xs text-gray-600 leading-relaxed mb-8">
-              Convert n number of heterogeneous files (PDFs, JSON, Excel, TXT, or logs) with customized prompt instructions into a unified, model-ready CSV training dataset.
+            <h2 class="text-lg font-bold text-[#0c0d0f] tracking-tight mb-2">Dataset Synthesizer</h2>
+            <p class="text-xs text-[#52555e] leading-relaxed mb-8">
+              Extracts and cleans knowledge from PDFs, DOCX, Excel, JSON, and TXT batches into Basic/Intermediate/Advanced Q&amp;A datasets across 8 fine-tuning &amp; RAG schemas.
             </p>
           </div>
-          <div class="space-y-2.5" onclick="event.stopPropagation()">
-            <button type="button" onclick="navigateToFeaturePage('synthesizer')" class="w-full py-2.5 px-4 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-semibold transition shadow-xs flex items-center justify-center space-x-2">
+          <div class="space-y-2" onclick="event.stopPropagation()">
+            <button type="button" onclick="navigateToFeaturePage('synthesizer')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold transition flex items-center justify-center space-x-2">
               <span>Open Synthesizer Hub</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
-            <button type="button" onclick="navigateToFeaturePage('synthesizer')" class="w-full py-2 px-3 rounded-lg border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-medium transition text-center">
+            <button type="button" onclick="navigateToFeaturePage('synthesizer')" class="w-full py-2 px-3 rounded border border-[#d6d6d0] hover:bg-gray-50 text-gray-800 text-xs font-medium transition text-center">
               Multi-File Batch Mode
             </button>
           </div>
         </div>
 
         <!-- CARD 3: Autonomous Data Preprocessor & ML Advisor -->
-        <div onclick="if (!requireAuth()) return; navigateToFeaturePage('preprocess');" class="card-base p-7 flex flex-col justify-between hover:shadow-lg hover:border-gray-300 transition duration-200 bg-white cursor-pointer">
+        <div onclick="navigateToFeaturePage('preprocess')" class="card-base p-7 flex flex-col justify-between bg-white cursor-pointer">
           <div>
-            <div class="w-14 h-14 rounded-2xl bg-gray-50 flex items-center justify-center text-gray-900 mb-6 border border-gray-200 shadow-2xs">
-              <i data-lucide="sparkles" class="w-7 h-7"></i>
+            <div class="flex items-center justify-between mb-6 pb-4 border-b border-[#f0f0ec]">
+              <span class="text-[11px] font-mono font-semibold text-[#0f4c81]">03 // ML PREPARATION</span>
+              <div class="w-9 h-9 rounded bg-[#f7f7f5] flex items-center justify-center text-[#0c0d0f] border border-[#e4e4e0]">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+              </div>
             </div>
-            <h2 class="text-xl font-bold text-gray-900 tracking-tight mb-2">Auto-Preprocessor & ML Advisor</h2>
-            <p class="text-xs text-gray-600 leading-relaxed mb-8">
-              Autonomous data science engine. Preprocesses & cleans raw datasets (missing imputation, Tukey outlier capping, leakage purge) and provides optimal ML algorithm recommendations with a model-ready CSV.
+            <h2 class="text-lg font-bold text-[#0c0d0f] tracking-tight mb-2">Auto-Preprocessor &amp; ML Advisor</h2>
+            <p class="text-xs text-[#52555e] leading-relaxed mb-8">
+              Automated preprocessing pipeline: imputes nulls, caps Tukey 1.5×IQR outliers, drops zero-variance IDs, and outputs model-ready CSVs with tailored ML recommendations.
             </p>
           </div>
-          <div class="space-y-2.5" onclick="event.stopPropagation()">
-            <button type="button" onclick="navigateToFeaturePage('preprocess')" class="w-full py-2.5 px-4 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-semibold transition shadow-xs flex items-center justify-center space-x-2">
+          <div class="space-y-2" onclick="event.stopPropagation()">
+            <button type="button" onclick="navigateToFeaturePage('preprocess')" class="w-full py-2.5 px-4 rounded bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold transition flex items-center justify-center space-x-2">
               <span>Open Preprocessor Hub</span>
               <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </button>
-            <button type="button" onclick="executePreprocessDemo('customer_churn')" class="w-full py-2 px-3 rounded-lg border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-medium transition text-center">
+            <button type="button" onclick="executePreprocessDemo('customer_churn')" class="w-full py-2 px-3 rounded border border-[#d6d6d0] hover:bg-gray-50 text-gray-800 text-xs font-medium transition text-center">
               Quick Clean Demo (Churn)
             </button>
           </div>
@@ -227,17 +619,25 @@
 
     </section>
 
+    <!-- INNER WORKSPACE CONTAINER -->
+    <div id="workspaceInnerContainer" class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8">
+
     <!-- ========================================================= -->
     <!-- FULL-PAGE FEATURE 1: DEDICATED EDA WORKSPACE               -->
     <!-- ========================================================= -->
     <section id="fullPageEdaSection" class="hidden max-w-4xl mx-auto py-6 space-y-6">
       
       <!-- Header bar with Back button -->
-      <div class="flex items-center justify-between border-b border-gray-200 pb-4">
-        <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-2 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
-          <i data-lucide="arrow-left" class="w-4 h-4"></i>
-          <span>Back to Home</span>
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4">
+        <div class="flex items-center space-x-2">
+          <button type="button" onclick="navigateBack()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back</span>
+          </button>
+          <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-medium text-gray-600 transition shadow-2xs">
+            <span>Workspace Hub</span>
+          </button>
+        </div>
         <div class="text-right">
           <h2 class="text-base font-bold text-gray-900">Automated EDA Workspace</h2>
           <p class="text-xs text-gray-500">10 Investigations & 10 Statistical Visualizations</p>
@@ -252,7 +652,7 @@
         <div>
           <h3 class="text-base font-bold text-gray-900">Upload CSV Dataset for Profiling</h3>
           <p class="text-xs text-gray-500 mt-1 max-w-md mx-auto">
-            Drag and drop your dataset to automatically scan distributions, correlation matrix, missingness, and data hygiene. Supports CSV up to 200MB.
+            Drag and drop your dataset to automatically scan distributions, correlation matrix, missingness, and data hygiene. Supports CSV up to 45MB.
           </p>
         </div>
         <div class="pt-2 flex items-center justify-center space-x-3">
@@ -290,11 +690,16 @@
     <section id="fullPageSynthesizerSection" class="hidden max-w-4xl mx-auto py-6 space-y-6">
       
       <!-- Header bar with Back button -->
-      <div class="flex items-center justify-between border-b border-gray-200 pb-4">
-        <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-2 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
-          <i data-lucide="arrow-left" class="w-4 h-4"></i>
-          <span>Back to Home</span>
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4">
+        <div class="flex items-center space-x-2">
+          <button type="button" onclick="navigateBack()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back</span>
+          </button>
+          <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-medium text-gray-600 transition shadow-2xs">
+            <span>Workspace Hub</span>
+          </button>
+        </div>
         <div class="text-right">
           <h2 class="text-base font-bold text-gray-900">Intelligent Multi-Format Dataset Synthesizer</h2>
           <p class="text-xs text-gray-500">Deeply clean, understand & curate Basic/Intermediate/Advanced training datasets in JSONL, ChatML, ShareGPT, RAG & CSV</p>
@@ -535,11 +940,16 @@
     <section id="fullPagePreprocessSection" class="hidden max-w-4xl mx-auto py-6 space-y-6">
       
       <!-- Header bar with Back button -->
-      <div class="flex items-center justify-between border-b border-gray-200 pb-4">
-        <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-2 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
-          <i data-lucide="arrow-left" class="w-4 h-4"></i>
-          <span>Back to Home</span>
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4">
+        <div class="flex items-center space-x-2">
+          <button type="button" onclick="navigateBack()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back</span>
+          </button>
+          <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-medium text-gray-600 transition shadow-2xs">
+            <span>Workspace Hub</span>
+          </button>
+        </div>
         <div class="text-right">
           <h2 class="text-base font-bold text-gray-900">Autonomous Preprocessor & ML Advisor</h2>
           <p class="text-xs text-gray-500">End-to-End Cleaning, Outlier Capping & Machine Learning Algorithm Engine</p>
@@ -555,7 +965,7 @@
         <div>
           <div class="flex items-center justify-between mb-2">
             <label class="block text-xs font-bold uppercase tracking-wider text-gray-700">1. Select Raw CSV Dataset</label>
-            <span class="text-[11px] text-gray-400">CSV format up to 200MB</span>
+            <span class="text-[11px] text-gray-400">CSV format up to 45MB</span>
           </div>
           <div id="preprocessDropArea" onclick="if (!requireAuth()) return; document.getElementById('preprocessFileInput').click()" class="border-2 border-dashed border-gray-300 hover:border-gray-400 rounded-xl p-8 text-center cursor-pointer bg-gray-50/50 hover:bg-gray-50 transition">
             <input type="file" id="preprocessFileInput" accept=".csv" class="hidden" onchange="handlePreprocessFileSelected(event)">
@@ -577,7 +987,7 @@
             </button>
             <button type="button" onclick="executePreprocessDemo('housing_prices')" class="text-[11px] px-2.5 py-1 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 transition font-medium flex items-center space-x-1.5">
               <i data-lucide="home" class="w-3 h-3 text-gray-500"></i>
-              <span>California Housing (Regression)</span>
+              <span>Housing Prices (Regression)</span>
             </button>
           </div>
         </div>
@@ -594,9 +1004,9 @@
 
         <!-- 3. Actions / Submit Button -->
         <div class="pt-4 border-t border-gray-100 flex items-center justify-end">
-          <button type="button" onclick="executePreprocessing()" id="preprocessSubmitBtn" class="py-2.5 px-6 bg-gray-900 hover:bg-black text-white text-xs font-semibold rounded-lg transition shadow-xs flex items-center justify-center space-x-2">
-            <i data-lucide="sparkles" class="w-4 h-4"></i>
-            <span id="preprocessSubmitBtnText">Clean Dataset & Generate ML Strategy</span>
+          <button type="button" onclick="executePreprocessing()" id="preprocessSubmitBtn" class="py-2.5 px-6 bg-[#0c0d0f] hover:bg-black text-white text-xs font-semibold rounded transition flex items-center justify-center space-x-2">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+            <span id="preprocessSubmitBtnText">Clean Dataset &amp; Generate ML Strategy</span>
           </button>
         </div>
 
@@ -610,15 +1020,17 @@
     <section id="fullPagePreprocessResultsSection" class="hidden max-w-5xl mx-auto py-6 space-y-6">
 
       <!-- Header bar with Back buttons -->
-      <div class="flex items-center justify-between border-b border-gray-200 pb-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4">
         <div class="flex items-center space-x-2">
-          <button type="button" onclick="navigateToFeaturePage('preprocess')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
+          <button type="button" onclick="navigateBack()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
             <i data-lucide="arrow-left" class="w-4 h-4"></i>
-            <span>Back to Upload</span>
+            <span>Back</span>
+          </button>
+          <button type="button" onclick="navigateToFeaturePage('preprocess')" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-200 bg-white hover:bg-gray-50 text-xs font-medium text-gray-700 transition shadow-2xs">
+            <span>New Upload</span>
           </button>
           <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-medium text-gray-600 transition shadow-2xs">
-            <i data-lucide="home" class="w-3.5 h-3.5"></i>
-            <span>Home</span>
+            <span>Workspace Hub</span>
           </button>
         </div>
         <div class="text-right">
@@ -758,11 +1170,16 @@
     <section id="fullPageProfileSection" class="hidden max-w-5xl mx-auto py-6 space-y-6">
       
       <!-- Header bar with Back button & Sign Out -->
-      <div class="flex items-center justify-between border-b border-gray-200 pb-4">
-        <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-2 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
-          <i data-lucide="arrow-left" class="w-4 h-4"></i>
-          <span>Back to Home</span>
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4">
+        <div class="flex items-center space-x-2">
+          <button type="button" onclick="navigateBack()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            <span>Back</span>
+          </button>
+          <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-medium text-gray-600 transition shadow-2xs">
+            <span>Workspace Hub</span>
+          </button>
+        </div>
         <div class="flex items-center space-x-3">
           <div class="text-right hidden sm:block">
             <h2 class="text-base font-bold text-gray-900">User Profile & Analysis History</h2>
@@ -825,14 +1242,14 @@
               <div>
                 <label class="block text-xs font-semibold text-gray-700 mb-1">Occupation & Role</label>
                 <select id="fullEditOccupationSelect" class="w-full px-3 py-2 text-xs border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-gray-900">
-                  <option value="Working Professional">💼 Working Professional</option>
-                  <option value="Data Scientist / ML Engineer">🧠 Data Scientist / ML Engineer</option>
-                  <option value="Data Analyst / BI Specialist">📊 Data Analyst / BI Specialist</option>
-                  <option value="Software Engineer">💻 Software Engineer</option>
-                  <option value="Student">🎓 Student</option>
-                  <option value="Teacher / Academician">👨‍🏫 Teacher / Academician</option>
-                  <option value="Researcher">🔬 Researcher</option>
-                  <option value="Other">✨ Other</option>
+                  <option value="Working Professional">Working Professional</option>
+                  <option value="Data Scientist / ML Engineer">Data Scientist / ML Engineer</option>
+                  <option value="Data Analyst / BI Specialist">Data Analyst / BI Specialist</option>
+                  <option value="Software Engineer">Software Engineer</option>
+                  <option value="Student">Student</option>
+                  <option value="Teacher / Academician">Teacher / Academician</option>
+                  <option value="Researcher">Researcher</option>
+                  <option value="Other">Other</option>
                 </select>
               </div>
               <div>
@@ -842,7 +1259,7 @@
             </div>
 
             <div class="flex items-center justify-between pt-2">
-              <span id="fullProfileUpdateStatus" class="text-xs text-green-600 font-medium hidden">Changes saved successfully!</span>
+              <span id="fullProfileUpdateStatus" class="text-xs px-2.5 py-1 rounded bg-gray-100 text-gray-800 border border-gray-200 font-medium hidden">Changes saved</span>
               <button type="button" onclick="handleSaveFullProfileChanges()" id="saveProfileBtn" class="ml-auto py-2 px-5 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-semibold transition shadow-xs flex items-center space-x-1.5">
                 <i data-lucide="check" class="w-4 h-4"></i>
                 <span>Save Profile Changes</span>
@@ -916,17 +1333,20 @@
     <!-- ========================================================= -->
     <!-- 2. DATASET DASHBOARD (SHOWN ONLY AFTER UPLOAD OR SAMPLE)   -->
     <!-- ========================================================= -->
-    <section id="dashboardState" class="hidden space-y-5 sm:space-y-6">
+    <section id="dashboardState" class="hidden py-6 space-y-5 sm:space-y-6">
 
       <!-- Navigation & Target Toolbar -->
       <div class="bg-white border border-gray-200 rounded-lg p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
         
         <!-- Left / Top: Back Button & Target Selector -->
         <div class="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
-          <!-- Back to Home Button -->
-          <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs group flex-shrink-0">
+          <!-- Back Button -->
+          <button type="button" onclick="navigateBack()" class="inline-flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 transition shadow-2xs group flex-shrink-0">
             <i data-lucide="arrow-left" class="w-3.5 h-3.5 text-gray-500 group-hover:-translate-x-0.5 transition-transform"></i>
-            <span>Back<span class="hidden sm:inline"> to Home</span></span>
+            <span>Back</span>
+          </button>
+          <button type="button" onclick="returnToHome()" class="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-medium text-gray-600 transition shadow-2xs flex-shrink-0">
+            <span>Hub</span>
           </button>
 
           <div class="hidden sm:block h-4 w-px bg-gray-200"></div>
@@ -1370,27 +1790,44 @@
       </div>
     </div>
 
+    </div>
+    <!-- END INNER WORKSPACE CONTAINER -->
+
   </main>
 
   <!-- FOOTER -->
-  <footer class="bg-white border-t border-gray-200 py-4 text-center text-xs text-gray-600 mt-auto">
-    <div class="flex flex-wrap items-center justify-center gap-1.5 px-3">
-      <img src="qubrix_icon.png" alt="QUBRIX" class="h-4 w-auto opacity-70">
-      <span class="font-semibold text-gray-700">QUBRIX</span>
-      <span>—</span>
-      <span class="text-gray-500">Explore • Analyze • Discover</span>
+  <footer class="bg-white border-t border-[#e4e4e0] py-8 text-xs text-[#52555e] mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center space-x-2.5">
+        <img src="qubrix_icon.png" alt="QUBRIX" class="h-4 w-auto opacity-80">
+        <span class="font-bold text-[#0c0d0f] tracking-tight">QUBRIX</span>
+        <span class="text-gray-300">|</span>
+        <span class="font-mono text-[11px]">Data Engineering &amp; Visual Intelligence</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-5 text-[11px] font-mono">
+        <a href="#landingModules" onclick="returnToLanding()" class="hover:text-[#0c0d0f] transition">Modules</a>
+        <a href="#landingArchitecture" onclick="returnToLanding()" class="hover:text-[#0c0d0f] transition">Pipeline</a>
+        <a href="#landingSecurity" onclick="returnToLanding()" class="hover:text-[#0c0d0f] transition">Security</a>
+        <button type="button" onclick="openLegalModal('privacy')" class="hover:text-[#0c0d0f] transition">Privacy</button>
+        <button type="button" onclick="openLegalModal('terms')" class="hover:text-[#0c0d0f] transition">Terms</button>
+        <button type="button" onclick="enterWorkspace()" class="text-[#0c0d0f] font-semibold hover:underline">Workspace Hub</button>
+      </div>
     </div>
   </footer>
 
   <!-- ========================================================= -->
   <!-- AUTHENTICATION MODAL (SIGN IN / CREATE ACCOUNT)           -->
   <!-- ========================================================= -->
-  <div id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" class="modal-overlay hidden">
+  <div id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" onclick="if (event.target === this) closeAuthModal()" class="modal-overlay hidden">
     <div class="bg-white rounded-xl border border-gray-200 shadow-2xl max-w-sm w-full overflow-hidden">
       
       <!-- Modal Header -->
       <div class="p-5 sm:p-6 pb-3 sm:pb-4 border-b border-gray-100 text-center relative">
-        <button onclick="closeAuthModal()" aria-label="Close authentication modal" class="absolute right-3.5 sm:right-4 top-3.5 sm:top-4 text-gray-400 hover:text-gray-600 transition">
+        <button type="button" onclick="closeAuthModal()" aria-label="Go back" class="absolute left-3.5 sm:left-4 top-3.5 sm:top-4 inline-flex items-center space-x-1 text-xs font-medium text-gray-500 hover:text-gray-900 transition">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+          <span>Back</span>
+        </button>
+        <button type="button" onclick="closeAuthModal()" aria-label="Close authentication modal" class="absolute right-3.5 sm:right-4 top-3.5 sm:top-4 text-gray-400 hover:text-gray-600 transition">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
         <div class="flex items-center justify-center space-x-2 mb-2">
@@ -1434,12 +1871,16 @@
         <!-- 1. SIGN IN FORM -->
         <form id="authSigninForm" onsubmit="handleEmailSignIn(event)" class="space-y-3">
           <div id="signinErrorMsg" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 p-2 rounded"></div>
+          <div id="signinSuccessMsg" class="hidden text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 p-2 rounded"></div>
           <div>
             <label class="block text-xs font-medium text-gray-700 mb-1">Email or Username</label>
             <input type="text" id="signinIdentifier" required placeholder="you@example.com or @username" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-gray-900 focus:border-gray-900">
           </div>
           <div>
-            <label class="block text-xs font-medium text-gray-700 mb-1">Password</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-medium text-gray-700">Password</label>
+              <button type="button" onclick="handlePasswordReset()" class="text-[11px] text-[#0f4c81] hover:underline font-medium">Forgot password?</button>
+            </div>
             <input type="password" id="signinPassword" required placeholder="••••••••" class="w-full px-3 py-1.5 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-gray-900 focus:border-gray-900">
           </div>
           <button type="submit" class="w-full py-2 bg-gray-900 hover:bg-black text-white text-xs font-medium rounded-lg transition shadow-2xs">
@@ -1468,6 +1909,12 @@
           <button type="submit" class="w-full py-2 bg-gray-900 hover:bg-black text-white text-xs font-medium rounded-lg transition shadow-2xs">
             Continue to Profile Setup
           </button>
+          <p class="text-[10px] text-center text-gray-500 leading-relaxed pt-1">
+            By continuing, you agree to QUBRIX
+            <button type="button" onclick="openLegalModal('terms')" class="underline hover:text-gray-900">Terms</button>
+            and
+            <button type="button" onclick="openLegalModal('privacy')" class="underline hover:text-gray-900">Privacy Policy</button>.
+          </p>
         </form>
 
       </div>
@@ -1480,7 +1927,11 @@
   <div id="onboardingModal" role="dialog" aria-modal="true" aria-labelledby="onboardingModalTitle" class="modal-overlay hidden">
     <div class="bg-white rounded-xl border border-gray-200 shadow-2xl max-w-md w-full overflow-hidden">
       
-      <div class="p-5 sm:p-6 border-b border-gray-100 text-center">
+      <div class="p-5 sm:p-6 border-b border-gray-100 text-center relative">
+        <button type="button" onclick="cancelOnboarding()" aria-label="Go back and cancel setup" class="inline-flex items-center space-x-1 text-xs font-medium text-gray-500 hover:text-gray-900 absolute left-4 top-4 transition">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+          <span>Back</span>
+        </button>
         <div class="w-9 h-9 sm:w-10 sm:h-10 mx-auto rounded-full bg-gray-100 flex items-center justify-center text-gray-700 mb-2">
           <i data-lucide="user-check" class="w-4 h-4 sm:w-5 sm:h-5"></i>
         </div>
@@ -1534,11 +1985,11 @@
         <div>
           <label class="block text-xs font-semibold text-gray-700 mb-1">What is your current occupation? *</label>
           <select id="onboardOccupation" required class="w-full px-3 py-2 text-xs border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-gray-900 focus:border-gray-900">
-            <option value="Working Professional">💼 Working Professional / Data Scientist</option>
-            <option value="Student">🎓 Student</option>
-            <option value="Teacher / Academician">👨‍🏫 Teacher / Academic Researcher</option>
-            <option value="Analyst / Consultant">📊 Analyst / Consultant</option>
-            <option value="Other">✨ Other</option>
+            <option value="Working Professional">Working Professional / Data Scientist</option>
+            <option value="Student">Student</option>
+            <option value="Teacher / Academician">Teacher / Academic Researcher</option>
+            <option value="Analyst / Consultant">Analyst / Consultant</option>
+            <option value="Other">Other</option>
           </select>
         </div>
 
@@ -1552,14 +2003,58 @@
     </div>
   </div>
 
+  <!-- ========================================================= -->
+  <!-- LEGAL MODAL (PRIVACY POLICY & TERMS OF SERVICE)           -->
+  <!-- ========================================================= -->
+  <div id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle" onclick="if (event.target === this) closeLegalModal()" class="modal-overlay hidden">
+    <div class="bg-white rounded-xl border border-gray-200 shadow-2xl max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+        <button type="button" onclick="closeLegalModal()" aria-label="Close legal modal" class="inline-flex items-center space-x-1 text-xs font-medium text-gray-600 hover:text-gray-900 transition">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+          <span>Back</span>
+        </button>
+        <h3 id="legalModalTitle" class="text-sm font-bold text-gray-900">Privacy Policy &amp; Data Security</h3>
+        <button type="button" onclick="closeLegalModal()" aria-label="Close legal dialog" class="text-gray-400 hover:text-gray-600 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 max-h-[70vh] overflow-y-auto text-xs text-gray-600 space-y-3 leading-relaxed">
+        <div id="legalPrivacyBody" class="space-y-3">
+          <p><strong class="text-gray-900">1. Authentication &amp; Profile Data:</strong> QUBRIX uses Firebase Authentication to verify your account identity. Profile fields (name, username, occupation, avatar) and compact EDA summary metadata are stored strictly under your private user record.</p>
+          <p><strong class="text-gray-900">2. Uploaded Files &amp; Isolated Sessions:</strong> Uploaded CSVs and documents are processed in isolated per-user sessions (30-minute TTL, RAM-bounded cache) and are never shared across accounts or published.</p>
+          <p><strong class="text-gray-900">3. Third-Party AI Processing:</strong> Synthesizer and ML Advisor jobs transmit extracted text chunks or column schemas over HTTPS to Google Gemini solely to fulfill your requested output.</p>
+        </div>
+        <div id="legalTermsBody" class="hidden space-y-3">
+          <p><strong class="text-gray-900">1. Acceptable Use:</strong> Upload only datasets and documents you have rights to process. Automated scraping, abuse, or uploading malicious/corrupted payloads beyond rate limits may result in temporary throttling.</p>
+          <p><strong class="text-gray-900">2. Statistical &amp; AI Outputs:</strong> Generated ML recommendations and synthesized Q&amp;A datasets are engineering aids and should be reviewed before production model deployment.</p>
+          <p><strong class="text-gray-900">3. Availability:</strong> Services run with per-user rate limits to ensure fair multi-tenant reliability.</p>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-[11px]">
+        <div class="space-x-3">
+          <button type="button" onclick="openLegalModal('privacy')" class="text-[#0f4c81] hover:underline font-medium">Privacy</button>
+          <button type="button" onclick="openLegalModal('terms')" class="text-[#0f4c81] hover:underline font-medium">Terms</button>
+        </div>
+        <button type="button" onclick="closeLegalModal()" class="px-3 py-1 rounded bg-gray-900 text-white font-semibold">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Firebase App & Auth SDKs (Compat CDN) -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-  <script src="firebase-auth.js?v=2.2"></script>
+  <script src="firebase-auth.js?v=2.6"></script>
 
-  <!-- Vercel Web Analytics -->
-  <script defer src="/_vercel/insights/script.js"></script>
-  <script src="app.js?v=4.2"></script>
+  <!-- Vercel Web Analytics (loaded only on Vercel hosts so Render/localhost never log 404) -->
+  <script>
+    if (window.location.hostname.endsWith('.vercel.app') || window.location.hostname.endsWith('.mayanksoni.xyz')) {
+      var s = document.createElement('script');
+      s.defer = true;
+      s.src = '/_vercel/insights/script.js';
+      document.body.appendChild(s);
+    }
+  </script>
+  <script src="app.js?v=5.4"></script>
 </body>
 </html>

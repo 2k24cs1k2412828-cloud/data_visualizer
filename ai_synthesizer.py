@@ -262,12 +262,18 @@ def parse_json_safely(raw_text: str) -> Any:
 # STAGE 1: MULTI-FORMAT INGESTION & DEEP OCR / NOISE CLEANING
 # =========================================================================
 def _extract_docx_text(file_bytes: bytes) -> str:
-    """Extracts clean paragraph text from DOCX OOXML natively without heavy deps."""
+    """Extracts clean paragraph text from DOCX OOXML safely with ZIP-bomb & XXE guards."""
+    max_uncompressed_xml = 20 * 1024 * 1024  # 20 MB cap
     try:
         with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
             if "word/document.xml" not in zf.namelist():
                 return ""
+            info = zf.getinfo("word/document.xml")
+            if info.file_size > max_uncompressed_xml:
+                raise ValueError("DOCX document.xml exceeds safe uncompressed size limit.")
             xml_bytes = zf.read("word/document.xml")
+            if b"<!ENTITY" in xml_bytes[:4096] or b"<!DOCTYPE" in xml_bytes[:4096]:
+                raise ValueError("Disallowed XML DTD/entity declaration in DOCX.")
             root = ET.fromstring(xml_bytes)
             paragraphs = []
             for p in root.iter():
@@ -278,7 +284,8 @@ def _extract_docx_text(file_bytes: bytes) -> str:
                         paragraphs.append(joined)
             return "\n\n".join(paragraphs)
     except Exception as e:
-        return f"Error reading DOCX: {e}"
+        print(f"[Synthesizer] DOCX extraction warning: {e}")
+        return ""
 
 
 def parse_raw_file_content(file_bytes: bytes, filename: str) -> tuple[str, str]:
@@ -311,7 +318,8 @@ def parse_raw_file_content(file_bytes: bytes, filename: str) -> tuple[str, str]:
                 sheets_data.append(f"--- Sheet: {sheet} ---\n" + df.head(120).to_csv(index=False))
             return "\n\n".join(sheets_data), "excel"
         except Exception as e:
-            return f"Error reading Excel binary: {e}", "excel"
+            print(f"[Synthesizer] Excel extraction warning ({filename}): {e}")
+            return "", "excel"
 
     elif ext == "pdf":
         try:
@@ -343,7 +351,8 @@ def parse_raw_file_content(file_bytes: bytes, filename: str) -> tuple[str, str]:
             clean_pieces = [t for t in text_pieces if re.search(r"[a-zA-Z]{2,}", t) and not t.startswith("/")]
             return "\n".join(clean_pieces[:1200]), "pdf"
         except Exception as e:
-            return f"Error reading PDF: {e}", "pdf"
+            print(f"[Synthesizer] PDF extraction warning ({filename}): {e}")
+            return "", "pdf"
 
     else:
         return file_bytes.decode("utf-8", errors="replace"), "unknown"
@@ -1386,9 +1395,25 @@ def _synthesize_pure_spreadsheets(files_data: list[tuple[bytes, str]], resolved_
         ext = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
         try:
             if ext == "csv":
-                df = pd.read_csv(io.BytesIO(file_bytes))
+                df = None
+                for enc in ("utf-8-sig", "utf-8", "latin1"):
+                    try:
+                        df = pd.read_csv(io.BytesIO(file_bytes), encoding=enc)
+                        break
+                    except Exception:
+                        continue
+                if df is None:
+                    return None
             elif ext == "tsv":
-                df = pd.read_csv(io.BytesIO(file_bytes), sep="\t")
+                df = None
+                for enc in ("utf-8-sig", "utf-8", "latin1"):
+                    try:
+                        df = pd.read_csv(io.BytesIO(file_bytes), sep="\t", encoding=enc)
+                        break
+                    except Exception:
+                        continue
+                if df is None:
+                    return None
             elif ext in ("xlsx", "xls"):
                 df = pd.read_excel(io.BytesIO(file_bytes))
             else:
